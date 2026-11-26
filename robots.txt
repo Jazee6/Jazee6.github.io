@@ -1,3 +1,3 @@
 User-agent: *
 Allow: /
-Sitemap: https://jaze.top/sitemap-index.xml
+Sitemap: https://vuiki.com/sitemap-index.xml
