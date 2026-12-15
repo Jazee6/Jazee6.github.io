@@ -1,0 +1,351 @@
+<!DOCTYPE html><html lang="en"><head><!-- Global Metadata --><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><!-- Temporary Baidu site verification --><meta name="baidu-site-verification" content="codeva-W0ULc8xYEM"><link rel="icon" type="image/svg+xml" href="/favicon.svg"><link rel="manifest" href="/manifest.json"><meta name="generator" content="Astro v7.3.1"><link rel="sitemap" href="/sitemap-index.xml"><link rel="alternate" type="application/rss+xml" title="Vuiki" href="https://vuiki.com/en/rss.xml"><!-- Multilingual hreflang alternates --><link rel="alternate" hreflang="zh-CN" href="https://vuiki.com/posts/wear-card"><link rel="alternate" hreflang="en" href="https://vuiki.com/en/posts/wear-card"><link rel="alternate" hreflang="x-default" href="https://vuiki.com/posts/wear-card"><!-- Preconnect for external resources --><!-- Canonical URL --><link rel="canonical" href="https://vuiki.com/en/posts/wear-card/"><!-- Primary Meta Tags --><title>Campus Meal Card on Your Wrist: Emulating Fully Encrypted NFC Cards with a Smartwatch - Vuiki</title><meta name="title" content="Campus Meal Card on Your Wrist: Emulating Fully Encrypted NFC Cards with a Smartwatch - Vuiki"><meta name="keywords" content="Jazee, Vuiki, blog, personal blog, Astro, Astro Blog Theme Blur"><meta name="description" content="A step-by-step guide to emulating encrypted access/meal cards on NFC smartwatches and fitness bands that support blank access cards."><meta name="author" content="Jazee"><!-- Open Graph / Facebook --><meta property="og:type" content="article"><meta property="og:url" content="https://vuiki.com/en/posts/wear-card/"><meta property="og:title" content="Campus Meal Card on Your Wrist: Emulating Fully Encrypted NFC Cards with a Smartwatch - Vuiki"><meta property="og:description" content="A step-by-step guide to emulating encrypted access/meal cards on NFC smartwatches and fitness bands that support blank access cards."><meta property="og:image" content="https://vuiki.com/avatar.avif"><meta property="article:published_time" content="2021-02-12T00:00:00.000Z"><meta property="article:modified_time" content="2026-12-15T18:55:19+08:00"><!-- Twitter --><meta property="twitter:card" content="summary_large_image"><meta property="twitter:url" content="https://vuiki.com/en/posts/wear-card/"><meta property="twitter:title" content="Campus Meal Card on Your Wrist: Emulating Fully Encrypted NFC Cards with a Smartwatch - Vuiki"><meta property="twitter:description" content="A step-by-step guide to emulating encrypted access/meal cards on NFC smartwatches and fitness bands that support blank access cards."><meta property="twitter:image" content="https://vuiki.com/avatar.avif"><!-- JSON-LD Structured Data --><script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebSite","name":"Vuiki","description":"Jazee's personal blog. Powered by Astro Blog Theme Blur.","url":"https://vuiki.com/en/","inLanguage":"en"},{"@type":"Person","name":"Jazee","url":"https://vuiki.com"}]}</script><script type="application/ld+json">{"@context":"https://schema.org","@type":"BlogPosting","headline":"Campus Meal Card on Your Wrist: Emulating Fully Encrypted NFC Cards with a Smartwatch","description":"A step-by-step guide to emulating encrypted access/meal cards on NFC smartwatches and fitness bands that support blank access cards.","datePublished":"2021-02-12T00:00:00.000Z","dateModified":"2026-12-15T18:55:19+08:00","author":{"@type":"Person","name":"Jazee","url":"https://vuiki.com"},"url":"https://vuiki.com/en/posts/wear-card","inLanguage":"en"}</script><meta name="theme-color" content="#f5f5f5" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#171717" media="(prefers-color-scheme: dark)"><script>(function(){const themeColors = {"light":"#f5f5f5","dark":"#171717"};
+const themeLabels = {"system":"Theme: system. Switch to light","light":"Theme: light. Switch to dark","dark":"Theme: dark. Switch to system"};
+
+    const modes = ["system", "light", "dark"];
+    const root = document.documentElement;
+    const systemDark = window.matchMedia("(prefers-color-scheme: dark)");
+
+    const readMode = () => {
+        try {
+            const stored = localStorage.getItem("theme");
+            if (modes.includes(stored)) return stored;
+        } catch {
+            // 禁用存储时（SecurityError）回退为跟随系统
+        }
+        return "system";
+    };
+
+    // 读者当前选择的模式。View Transitions 的更新回调在下一帧才执行，因此用同步变量而不是
+    // data-theme-mode 判断下一步，避免快速连点或点击后系统配色立即变化时读到旧值
+    let currentMode = readMode();
+
+    const apply = (mode) => {
+        const theme = mode === "system" ? (systemDark.matches ? "dark" : "light") : mode;
+        root.classList.remove("light", "dark");
+        root.classList.add(theme);
+        root.dataset.themeMode = mode;
+
+        // 跟随系统时保留 media 区分；手动模式下两条 theme-color 都指向所选配色
+        const [lightMeta, darkMeta] = document.querySelectorAll('meta[name="theme-color"]');
+        if (lightMeta && darkMeta) {
+            lightMeta.content = mode === "system" ? themeColors.light : themeColors[theme];
+            darkMeta.content = mode === "system" ? themeColors.dark : themeColors[theme];
+        }
+
+        const button = document.getElementById("theme");
+        if (button) {
+            button.setAttribute("aria-label", themeLabels[mode]);
+        }
+    };
+
+    // 运行中切换主题：整页交叉淡化（View Transitions），不支持时瞬时切换。两种路径下都在换色的
+    // 那一帧禁用元素自身的过渡（data-theme-switching），避免颜色分批到位。首帧初始化不经过这里。
+    let switchId = 0;
+    const switchTo = (mode) => {
+        const id = ++switchId;
+        currentMode = mode;
+        const update = () => {
+            root.dataset.themeSwitching = "";
+            apply(mode);
+        };
+        // 只有最后一次切换负责移除标记，连续点击时不会提前恢复过渡
+        const done = () => requestAnimationFrame(() => {
+            if (id === switchId) delete root.dataset.themeSwitching;
+        });
+
+        if (typeof document.startViewTransition === "function") {
+            const transition = document.startViewTransition(update);
+            // 连续切换时旧过渡会被跳过，ready 以 AbortError 拒绝；这是预期行为，不当作错误
+            transition.ready.catch(() => {});
+            transition.finished.finally(done);
+        } else {
+            update();
+            // 先强制按标记存在时的样式计算一次，否则 rAF 移除标记早于样式重算，过渡仍会触发
+            void document.body?.offsetHeight;
+            done();
+        }
+    };
+
+    apply(currentMode);
+
+    systemDark.addEventListener("change", () => {
+        if (currentMode === "system") switchTo("system");
+    });
+
+    document.addEventListener("DOMContentLoaded", () => apply(currentMode));
+
+    document.addEventListener("click", (e) => {
+        if (!(e.target instanceof Element) || !e.target.closest("#theme")) return;
+        const mode = modes[(modes.indexOf(currentMode) + 1) % modes.length];
+        switchTo(mode);
+        try {
+            localStorage.setItem("theme", mode);
+        } catch {
+            // 存储不可用时仍允许切换当前页面的主题
+        }
+    });
+})();</script><link rel="stylesheet" href="/_astro/BaseLayout.BkfixXEe.css"><style>.toc-track[data-astro-cid-7k3pnqyz]{position:relative}.toc-list[data-astro-cid-7k3pnqyz]{margin:0;padding:0;list-style:none}.toc-track[data-astro-cid-7k3pnqyz]:before{content:"";background:rgb(var(--color-hover));border-radius:2px;width:4px;position:absolute;top:0;bottom:0;left:0}.toc-indicator[data-astro-cid-7k3pnqyz]{background:rgb(var(--color-primary));border-radius:9999px;width:4px;height:0;position:absolute;top:0;left:0}.toc-track[data-astro-cid-7k3pnqyz][data-ready] .toc-indicator[data-astro-cid-7k3pnqyz]{transition:top var(--transition-duration-slow) var(--default-transition-timing-function), height var(--transition-duration-slow) var(--default-transition-timing-function)}.toc-item[data-astro-cid-7k3pnqyz][data-active=true] a[data-astro-cid-7k3pnqyz]{color:rgb(var(--color-primary))}.toc-scroll[data-astro-cid-7k3pnqyz]{scrollbar-width:none;-ms-overflow-style:none}.toc-scroll[data-astro-cid-7k3pnqyz]::-webkit-scrollbar{display:none}.toc-fade[data-astro-cid-7k3pnqyz]{pointer-events:none;opacity:0;height:1.25rem;transition:opacity var(--default-transition-duration) var(--default-transition-timing-function);position:absolute;inset-inline:0}.toc-fade-top[data-astro-cid-7k3pnqyz]{background:linear-gradient(to bottom, var(--toc-fade-bg), transparent);top:0}.toc-fade-bottom[data-astro-cid-7k3pnqyz]{background:linear-gradient(to top, var(--toc-fade-bg), transparent);bottom:0}[data-astro-cid-7k3pnqyz][data-fade-top=true] .toc-fade-top[data-astro-cid-7k3pnqyz],[data-astro-cid-7k3pnqyz][data-fade-bottom=true] .toc-fade-bottom[data-astro-cid-7k3pnqyz]{opacity:1}
+</style></head><body><!-- 开合过渡：hidden 切换时 display 随过渡结束才变化（transition-discrete），打开时从 starting 样式进入 --><div id="search-container" class="fixed hidden inset-0 z-50 backdrop-blur-sm transition-[opacity,display] transition-discrete starting:opacity-0 [&amp;.hidden]:opacity-0"><div class="absolute top-16 left-1/2 -translate-x-1/2 container-global w-full h-full transition-[translate] starting:-translate-y-2 in-[.hidden]:-translate-y-2"><form class="w-3/4 mx-auto max-md:w-full" role="search"><label><input name="search" autocomplete="off" placeholder="Search..." aria-label="Search" class="w-full outline-0 bg-base rounded-xl h-16 p-4 shadow-xl text-xl"></label></form><div id="search-results" class="w-3/4 mx-auto max-md:w-full h-full overflow-y-auto rounded-xl mt-1" aria-live="polite"></div></div></div><script>
+    const searchContainer = document.querySelector("#search-container");
+    const searchInput = searchContainer?.querySelector("input")
+    const searchResults = document.querySelector("#search-results")
+
+    searchContainer?.addEventListener("click", (e) => {
+        if (e.target !== searchInput) {
+            searchContainer.classList.add("hidden")
+        }
+    })
+    searchContainer?.querySelector("form")?.addEventListener("submit", (e) => {
+        e.preventDefault()
+    })
+
+    // URL 与标题经 textContent/属性赋值写入，不拼接进 HTML 字符串；
+    // 摘要 HTML（含 <mark> 高亮）由 Pagefind 基于本站索引生成，属于可信内容。
+    const buildResult = (data) => {
+        const anchor = document.createElement("a")
+        anchor.className = "block px-4 py-2 rounded-xl bg-base/80 blur-global mt-1 first:mt-0 hover:bg-base transition-colors"
+        anchor.href = data.url
+
+        const title = document.createElement("h2")
+        title.className = "text-xl font-bold line-clamp-1"
+        title.textContent = data.meta?.title ?? ""
+
+        const excerpt = document.createElement("p")
+        excerpt.className = "line-clamp-3"
+        excerpt.innerHTML = data.excerpt ?? ""
+
+        // 文章语言随索引的 lang 元数据带回，标注在结果的标题与摘要上
+        if (data.meta?.lang) {
+            title.lang = data.meta.lang
+            excerpt.lang = data.meta.lang
+        }
+
+        anchor.append(title, excerpt)
+        return anchor
+    }
+
+    // 用单调递增的查询号丢弃过期结果；缓存加载 promise，避免快速输入时重复导入
+    // Pagefind，或在第一次导入完成前访问尚不存在的全局对象。
+    let latestQueryId = 0
+    let pagefindPromise
+    const loadPagefind = () => {
+        pagefindPromise ??= import("/pagefind/pagefind.js").then(pagefind => {
+            pagefind.init()
+            return pagefind
+        })
+        return pagefindPromise
+    }
+
+    searchInput?.addEventListener("input", async e => {
+        const queryId = ++latestQueryId
+        const input = e.target.value.trim()
+        if (!input.length) {
+            searchResults?.replaceChildren()
+            return
+        }
+
+        try {
+            const pagefind = await loadPagefind()
+            if (queryId !== latestQueryId) return
+
+            const search = await pagefind.debouncedSearch(input)
+            if (search === null || queryId !== latestQueryId || !searchResults) return
+
+            const nodes = []
+            for (const result of search.results) {
+                const data = await result.data()
+                if (queryId !== latestQueryId) return
+                nodes.push(buildResult(data))
+            }
+            searchResults.replaceChildren(...nodes)
+        } catch (error) {
+            if (queryId === latestQueryId) searchResults?.replaceChildren()
+            console.error("Failed to load search:", error)
+        }
+    })
+</script><header class="fixed h-16 w-full blur-global z-10"><div class="container-global h-full flex items-center"><div class="text-xl font-bold cursor-pointer"><a href="/en/">Vuiki</a></div><nav class="ml-auto max-sm:hidden"><a class="ml-8 hover:text-secondary transition-colors" href="/en/projects">Projects</a><a class="ml-8 hover:text-secondary transition-colors" href="/en/links">Links</a><a class="ml-8 hover:text-secondary transition-colors" href="/en/about">About</a></nav><div class="relative ml-auto hidden max-sm:flex"><button id="menu" class="icon-button" aria-label="Menu" aria-expanded="false" aria-controls="menu-dropdown"><svg width="1em" height="1em" viewBox="0 0 24 24" class="w-6 h-6 m-auto" data-icon="material-symbols:menu-rounded"><symbol id="ai:material-symbols:menu-rounded"><path fill="currentColor" d="M4 18q-.425 0-.712-.288T3 17t.288-.712T4 16h16q.425 0 .713.288T21 17t-.288.713T20 18zm0-5q-.425 0-.712-.288T3 12t.288-.712T4 11h16q.425 0 .713.288T21 12t-.288.713T20 13zm0-5q-.425 0-.712-.288T3 7t.288-.712T4 6h16q.425 0 .713.288T21 7t-.288.713T20 8z"/></symbol><use href="#ai:material-symbols:menu-rounded"></use></svg></button><nav id="menu-dropdown" class="absolute top-10 right-0 rounded-xl shadow-xl bg-base hidden origin-top-right transition-[opacity,scale,display] transition-discrete starting:opacity-0 starting:scale-95 [&amp;.hidden]:opacity-0 [&amp;.hidden]:scale-95"><a class="flex items-center pl-3 pr-2 py-2 first:rounded-t-xl last:rounded-b-xl hover:bg-hover transition-colors whitespace-nowrap" href="/en/projects">Projects<svg width="1em" height="1em" viewBox="0 0 24 24" class="w-6 h-6 ml-auto" data-icon="material-symbols:chevron-right-rounded"><symbol id="ai:material-symbols:chevron-right-rounded"><path fill="currentColor" d="M12.6 12L8.7 8.1q-.275-.275-.275-.7t.275-.7t.7-.275t.7.275l4.6 4.6q.15.15.213.325t.062.375t-.062.375t-.213.325l-4.6 4.6q-.275.275-.7.275t-.7-.275t-.275-.7t.275-.7z"/></symbol><use href="#ai:material-symbols:chevron-right-rounded"></use></svg></a><a class="flex items-center pl-3 pr-2 py-2 first:rounded-t-xl last:rounded-b-xl hover:bg-hover transition-colors whitespace-nowrap" href="/en/links">Links<svg width="1em" height="1em" viewBox="0 0 24 24" class="w-6 h-6 ml-auto" data-icon="material-symbols:chevron-right-rounded"><use href="#ai:material-symbols:chevron-right-rounded"></use></svg></a><a class="flex items-center pl-3 pr-2 py-2 first:rounded-t-xl last:rounded-b-xl hover:bg-hover transition-colors whitespace-nowrap" href="/en/about">About<svg width="1em" height="1em" viewBox="0 0 24 24" class="w-6 h-6 ml-auto" data-icon="material-symbols:chevron-right-rounded"><use href="#ai:material-symbols:chevron-right-rounded"></use></svg></a></nav></div><button id="search" class="ml-4 icon-button" aria-label="Search"><svg width="1em" height="1em" viewBox="0 0 24 24" class="block w-6 h-6 m-auto" data-icon="material-symbols:search-rounded"><symbol id="ai:material-symbols:search-rounded"><path fill="currentColor" d="M9.5 16q-2.725 0-4.612-1.888T3 9.5t1.888-4.612T9.5 3t4.613 1.888T16 9.5q0 1.1-.35 2.075T14.7 13.3l5.6 5.6q.275.275.275.7t-.275.7t-.7.275t-.7-.275l-5.6-5.6q-.75.6-1.725.95T9.5 16m0-2q1.875 0 3.188-1.312T14 9.5t-1.312-3.187T9.5 5T6.313 6.313T5 9.5t1.313 3.188T9.5 14"/></symbol><use href="#ai:material-symbols:search-rounded"></use></svg></button><div class="relative ml-2 max-sm:ml-4"><button id="lang-switch" class="icon-button" aria-label="Switch language" aria-expanded="false" aria-controls="lang-dropdown"><svg width="1em" height="1em" viewBox="0 0 24 24" class="block w-6 h-6 m-auto" data-icon="material-symbols:translate-rounded"><symbol id="ai:material-symbols:translate-rounded"><path fill="currentColor" d="m15.075 18.95l-.85 2.425q-.1.275-.35.45t-.55.175q-.5 0-.812-.413t-.113-.912l3.8-10.05q.125-.275.375-.45t.55-.175h.75q.3 0 .55.175t.375.45L22.6 20.7q.2.475-.1.888t-.8.412q-.325 0-.562-.175t-.363-.475l-.85-2.4zM9.05 13.975L4.7 18.3q-.275.275-.687.288T3.3 18.3q-.275-.275-.275-.7t.275-.7l4.35-4.35q-.875-.875-1.588-2T4.75 8h2.1q.5.975 1 1.7t1.2 1.45q.825-.825 1.713-2.313T12.1 6H2q-.425 0-.712-.288T1 5t.288-.712T2 4h6V3q0-.425.288-.712T9 2t.713.288T10 3v1h6q.425 0 .713.288T17 5t-.288.713T16 6h-1.9q-.525 1.8-1.575 3.7t-2.075 2.9l2.4 2.45l-.75 2.05zM15.7 17.2h3.6l-1.8-5.1z"/></symbol><use href="#ai:material-symbols:translate-rounded"></use></svg></button><nav id="lang-dropdown" aria-label="Switch language" class="absolute top-10 right-0 min-w-28 rounded-xl shadow-xl bg-base hidden origin-top-right transition-[opacity,scale,display] transition-discrete starting:opacity-0 starting:scale-95 [&amp;.hidden]:opacity-0 [&amp;.hidden]:scale-95"><a class="flex items-center px-3 py-2 first:rounded-t-xl last:rounded-b-xl hover:bg-hover transition-colors whitespace-nowrap" href="/posts/wear-card" hreflang="zh-CN" data-locale-switch="zh">中文</a><a class="flex items-center px-3 py-2 first:rounded-t-xl last:rounded-b-xl hover:bg-hover transition-colors whitespace-nowrap font-bold text-primary bg-hover/60" href="/en/posts/wear-card" hreflang="en" aria-current="true" data-locale-switch="en">English</a></nav></div><button id="theme" class="ml-2 max-sm:ml-4 icon-button" aria-label="Switch theme mode"><svg width="1em" height="1em" viewBox="0 0 24 24" class="hidden in-data-[theme-mode=system]:block w-6 h-6 m-auto" data-icon="material-symbols:computer-outline-rounded"><symbol id="ai:material-symbols:computer-outline-rounded"><path fill="currentColor" d="M2 21q-.425 0-.712-.288T1 20t.288-.712T2 19h20q.425 0 .713.288T23 20t-.288.713T22 21zm2-3q-.825 0-1.412-.587T2 16V5q0-.825.588-1.412T4 3h16q.825 0 1.413.588T22 5v11q0 .825-.587 1.413T20 18zm0-2h16V5H4zm0 0V5z"/></symbol><use href="#ai:material-symbols:computer-outline-rounded"></use></svg><svg width="1em" height="1em" viewBox="0 0 24 24" class="hidden in-data-[theme-mode=light]:block w-6 h-6 m-auto" data-icon="material-symbols:light-mode-outline-rounded"><symbol id="ai:material-symbols:light-mode-outline-rounded"><path fill="currentColor" d="M14.125 14.125Q15 13.25 15 12t-.875-2.125T12 9t-2.125.875T9 12t.875 2.125T12 15t2.125-.875m-5.663 1.413Q7 14.075 7 12t1.463-3.537T12 7t3.538 1.463T17 12t-1.463 3.538T12 17t-3.537-1.463M2 13q-.425 0-.712-.288T1 12t.288-.712T2 11h2q.425 0 .713.288T5 12t-.288.713T4 13zm18 0q-.425 0-.712-.288T19 12t.288-.712T20 11h2q.425 0 .713.288T23 12t-.288.713T22 13zm-8.712-8.287Q11 4.425 11 4V2q0-.425.288-.712T12 1t.713.288T13 2v2q0 .425-.288.713T12 5t-.712-.288m0 18Q11 22.426 11 22v-2q0-.425.288-.712T12 19t.713.288T13 20v2q0 .425-.288.713T12 23t-.712-.288M5.65 7.05L4.575 6q-.3-.275-.288-.7t.288-.725q.3-.3.725-.3t.7.3L7.05 5.65q.275.3.275.7t-.275.7t-.687.288t-.713-.288M18 19.425l-1.05-1.075q-.275-.3-.275-.712t.275-.688q.275-.3.688-.287t.712.287L19.425 18q.3.275.288.7t-.288.725q-.3.3-.725.3t-.7-.3M16.95 7.05q-.3-.275-.288-.687t.288-.713L18 4.575q.275-.3.7-.288t.725.288q.3.3.3.725t-.3.7L18.35 7.05q-.3.275-.7.275t-.7-.275M4.575 19.425q-.3-.3-.3-.725t.3-.7l1.075-1.05q.3-.275.712-.275t.688.275q.3.275.288.688t-.288.712L6 19.425q-.275.3-.7.288t-.725-.288M12 12"/></symbol><use href="#ai:material-symbols:light-mode-outline-rounded"></use></svg><svg width="1em" height="1em" viewBox="0 0 24 24" class="hidden in-data-[theme-mode=dark]:block w-6 h-6 m-auto" data-icon="material-symbols:dark-mode-outline-rounded"><symbol id="ai:material-symbols:dark-mode-outline-rounded"><path fill="currentColor" d="M12 21q-3.775 0-6.387-2.613T3 12q0-3.45 2.25-5.988T11 3.05q.325-.05.575.088t.4.362t.163.525t-.188.575q-.425.65-.638 1.375T11.1 7.5q0 2.25 1.575 3.825T16.5 12.9q.775 0 1.538-.225t1.362-.625q.275-.175.563-.162t.512.137q.25.125.388.375t.087.6q-.35 3.45-2.937 5.725T12 21m0-2q2.2 0 3.95-1.213t2.55-3.162q-.5.125-1 .2t-1 .075q-3.075 0-5.238-2.163T9.1 7.5q0-.5.075-1t.2-1q-1.95.8-3.163 2.55T5 12q0 2.9 2.05 4.95T12 19m-.25-6.75"/></symbol><use href="#ai:material-symbols:dark-mode-outline-rounded"></use></svg></button></div></header><script>
+    const menuButton = document.querySelector("#menu");
+    const menuDropdown = document.querySelector("#menu-dropdown");
+    const langButton = document.querySelector("#lang-switch");
+    const langDropdown = document.querySelector("#lang-dropdown");
+
+    const closeMenu = () => {
+        menuDropdown?.classList.add("hidden");
+        menuButton?.setAttribute("aria-expanded", "false");
+    };
+
+    const closeLang = () => {
+        langDropdown?.classList.add("hidden");
+        langButton?.setAttribute("aria-expanded", "false");
+    };
+
+    if (menuButton && menuDropdown) {
+        menuButton.addEventListener("click", (e) => {
+            e.stopPropagation();
+            closeLang();
+            const isOpen = !menuDropdown.classList.toggle("hidden");
+            menuButton.setAttribute("aria-expanded", String(isOpen));
+        });
+
+        menuDropdown.addEventListener("click", (e) => e.stopPropagation());
+        menuDropdown.querySelectorAll("a").forEach((a) => a.addEventListener("click", closeMenu));
+    }
+
+    if (langButton && langDropdown) {
+        langButton.addEventListener("click", (e) => {
+            e.stopPropagation();
+            closeMenu();
+            const isOpen = !langDropdown.classList.toggle("hidden");
+            langButton.setAttribute("aria-expanded", String(isOpen));
+        });
+
+        langDropdown.addEventListener("click", (e) => e.stopPropagation());
+        langDropdown.querySelectorAll("a[data-locale-switch]").forEach((a) => {
+            a.addEventListener("click", () => {
+                const targetLocale = a.getAttribute("data-locale-switch");
+                if (targetLocale) {
+                    try {
+                        localStorage.setItem("locale", targetLocale);
+                    } catch {
+                        // 存储不可用时仍正常跳转
+                    }
+                }
+                closeLang();
+            });
+        });
+    }
+
+    document.addEventListener("click", () => {
+        closeMenu();
+        closeLang();
+    });
+
+    const searchButton = document.querySelector("#search");
+
+    searchButton?.addEventListener("click", () => {
+        closeMenu();
+        closeLang();
+        const searchContainer = document.querySelector("#search-container")
+        searchContainer?.classList.toggle("hidden")
+        searchContainer?.querySelector("input")?.focus()
+    })
+
+    // 在输入框、文本域（如评论框）或可编辑区域里输入 "/" 时不打开搜索
+    const isTyping = (el) => el instanceof HTMLElement
+        && (el.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(el.tagName))
+
+    document.documentElement.addEventListener("keydown", (e) => {
+        if (e.key === "/" && !e.ctrlKey && !e.metaKey && !e.altKey && !isTyping(e.target)) {
+            e.preventDefault()
+            closeMenu()
+            closeLang()
+            const searchContainer = document.querySelector("#search-container")
+            searchContainer?.classList.remove("hidden")
+            searchContainer?.querySelector("input")?.focus()
+        }
+        if (e.key === "Escape") {
+            closeMenu()
+            closeLang()
+            const searchContainer = document.querySelector("#search-container")
+            searchContainer?.classList.add("hidden")
+        }
+    })
+</script><main class="mt-18 mb-4"><div class="container-global flex items-start"><aside class="basis-[16rem] shrink-0 max-md:hidden sticky top-18 mr-4"><!-- 左侧栏（≥md，由 MainLayout 的 aside 提供定位）：裸列表目录，sticky 跟随滚动，超高时内部滚动 --><nav class="relative base-card" aria-label="Contents" data-toc style="--toc-fade-bg: rgb(var(--color-base));" data-astro-cid-7k3pnqyz><div class="toc-scroll overflow-y-auto max-h-[calc(100vh-6.5rem)]" data-astro-cid-7k3pnqyz><div class="toc-track" data-astro-cid-7k3pnqyz><div class="toc-indicator" aria-hidden="true" data-astro-cid-7k3pnqyz></div><ul class="toc-list" data-astro-cid-7k3pnqyz><li class="toc-item" data-slug="prerequisites" data-active="false" data-astro-cid-7k3pnqyz><a class="toc-link block py-1 pr-2 text-sm leading-6 line-clamp-1 text-secondary hover:text-primary transition-colors pl-4" href="#prerequisites" data-astro-cid-7k3pnqyz>Prerequisites</a></li><li class="toc-item" data-slug="cracking-the-keys" data-active="false" data-astro-cid-7k3pnqyz><a class="toc-link block py-1 pr-2 text-sm leading-6 line-clamp-1 text-secondary hover:text-primary transition-colors pl-4" href="#cracking-the-keys" data-astro-cid-7k3pnqyz>Cracking the Keys</a></li><li class="toc-item" data-slug="extracting-the-keys" data-active="false" data-astro-cid-7k3pnqyz><a class="toc-link block py-1 pr-2 text-sm leading-6 line-clamp-1 text-secondary hover:text-primary transition-colors pl-4" href="#extracting-the-keys" data-astro-cid-7k3pnqyz>Extracting the Keys</a></li><li class="toc-item" data-slug="emulating-the-card" data-active="false" data-astro-cid-7k3pnqyz><a class="toc-link block py-1 pr-2 text-sm leading-6 line-clamp-1 text-secondary hover:text-primary transition-colors pl-4" href="#emulating-the-card" data-astro-cid-7k3pnqyz>Emulating the Card</a></li><li class="toc-item" data-slug="done" data-active="false" data-astro-cid-7k3pnqyz><a class="toc-link block py-1 pr-2 text-sm leading-6 line-clamp-1 text-secondary hover:text-primary transition-colors pl-4" href="#done" data-astro-cid-7k3pnqyz>Done</a></li><li class="toc-item" data-slug="troubleshooting" data-active="false" data-astro-cid-7k3pnqyz><a class="toc-link block py-1 pr-2 text-sm leading-6 line-clamp-1 text-secondary hover:text-primary transition-colors pl-4" href="#troubleshooting" data-astro-cid-7k3pnqyz>Troubleshooting</a></li><li class="toc-item" data-slug="addendum-2021-10-02" data-active="false" data-astro-cid-7k3pnqyz><a class="toc-link block py-1 pr-2 text-sm leading-6 line-clamp-1 text-secondary hover:text-primary transition-colors pl-4" href="#addendum-2021-10-02" data-astro-cid-7k3pnqyz>Addendum (2021-10-02)</a></li><li class="toc-item" data-slug="closing-notes" data-active="false" data-astro-cid-7k3pnqyz><a class="toc-link block py-1 pr-2 text-sm leading-6 line-clamp-1 text-secondary hover:text-primary transition-colors pl-4" href="#closing-notes" data-astro-cid-7k3pnqyz>Closing Notes</a></li></ul></div></div><div class="toc-fade toc-fade-top" aria-hidden="true" data-astro-cid-7k3pnqyz></div><div class="toc-fade toc-fade-bottom" aria-hidden="true" data-astro-cid-7k3pnqyz></div></nav><script type="module">var e={title:`Vuiki`,language:`zh`,description:`Jazee 的个人博客，基于 Astro Blog Theme Blur 构建。`,keywords:`Jazee, Vuiki, 博客, 个人博客, Astro, Astro Blog Theme Blur`,author:`Jazee`,avatar:`/avatar.avif`,favicon:`/favicon.svg`,site:`https://vuiki.com`,pageSize:10,locales:{zh:{label:`中文`,lang:`zh-CN`},en:{label:`English`,lang:`en`,description:`Jazee's personal blog. Powered by Astro Blog Theme Blur.`,keywords:`Jazee, Vuiki, blog, personal blog, Astro, Astro Blog Theme Blur`}},fallbackToDefaultLocale:!1},t={menu:`Menu`,search:`Search`,searchPlaceholder:`Search...`,switchLanguage:`Switch language`,themeToggle:`Switch theme mode`,themeButton:{system:`Theme: system. Switch to light`,light:`Theme: light. Switch to dark`,dark:`Theme: dark. Switch to system`},toc:`Contents`,previousPost:`← Previous`,nextPost:`Next →`,previousPage:`Previous page`,nextPage:`Next page`,commentsLoading:`Loading comments`,commentsUnavailable:`Comments are unavailable`,pageNotFound:`Page Not Found`,links:`Links`,linksDescription:`Friend links`,projects:`Projects`,projectRepo:`Repository`,tags:`Tags`,tagsDescription:`All tags`,noTags:`No tags yet.`,allTags:`← All Tags`,tagTitle:e=>`Tag: ${e}`,tagDescription:e=>`Posts tagged with "${e}"`,fallbackNotice:e=>`Not yet translated into this language. Showing the ${e} version.`},n={en:t,zh:{menu:`菜单`,search:`搜索`,searchPlaceholder:`搜索...`,switchLanguage:`切换语言`,themeToggle:`切换主题模式`,themeButton:{system:`主题：跟随系统，点击切换为浅色`,light:`主题：浅色，点击切换为深色`,dark:`主题：深色，点击切换为跟随系统`},toc:`目录`,previousPost:`← 上一篇`,nextPost:`下一篇 →`,previousPage:`上一页`,nextPage:`下一页`,commentsLoading:`评论加载中`,commentsUnavailable:`评论暂不可用`,pageNotFound:`页面不存在`,links:`友链`,linksDescription:`友情链接`,projects:`项目`,projectRepo:`源码仓库`,tags:`标签`,tagsDescription:`全部标签`,noTags:`还没有标签。`,allTags:`← 全部标签`,tagTitle:e=>`标签：${e}`,tagDescription:e=>`标签为「${e}」的文章`,fallbackNotice:e=>`当前语言暂无译文，正在显示${e}版本。`}};function r(r=e.language,i=e){let a=r.toLowerCase(),o=n[a]??n[a.split(`-`)[0]]??t,s=i.locales?.[r]?.messages;return s?{...o,...s,themeButton:{...o.themeButton,...s.themeButton}}:o}r(e.language);function i(e,t=100){let n;return function(...r){clearTimeout(n),n=setTimeout(()=>{e(...r)},t)}}var a=document.querySelector(`[data-toc]`),o=a?.querySelector(`.toc-scroll`),s=a?.querySelector(`.toc-track`),c=a?.querySelector(`.toc-indicator`),l=Array.from(a?.querySelectorAll(`.toc-item`)??[]).map(e=>({item:e,heading:document.getElementById(e.dataset.slug)})).filter(e=>e.heading!==null);if(a&&o&&s&&c&&l.length>0){let e=()=>{a.dataset.fadeTop=o.scrollTop>1?`true`:`false`,a.dataset.fadeBottom=o.scrollTop+o.clientHeight<o.scrollHeight-1?`true`:`false`};o.addEventListener(`scroll`,e,{passive:!0});let t=``,n=(e,n)=>{let r=`${e.dataset.slug}|${n.dataset.slug}`;if(r===t)return;t=r;let i=o.getBoundingClientRect(),a=e.getBoundingClientRect().top-i.top+o.scrollTop,s=n.getBoundingClientRect().bottom-i.top+o.scrollTop,c=null;if(s>o.scrollTop+o.clientHeight?c=s-o.clientHeight:a<o.scrollTop&&(c=a),c!==null){let e=window.matchMedia(`(prefers-reduced-motion: reduce)`).matches;o.scrollTo({top:c,behavior:e?`auto`:`smooth`})}},r=t=>{let r=0;l.forEach((e,t)=>{e.heading.getBoundingClientRect().top<=128&&(r=t)});let i=r;for(let e=r;e<l.length;e++)l[e].heading.getBoundingClientRect().top<window.innerHeight&&(i=e);l.forEach((e,t)=>{e.item.dataset.active=r<=t&&t<=i?`true`:`false`}),t||delete s.dataset.ready;let a=l[r].item,o=l[i].item;c.style.top=`${a.offsetTop}px`,c.style.height=`${o.offsetTop+o.offsetHeight-a.offsetTop}px`,n(a,o),t||requestAnimationFrame(()=>s.dataset.ready=`true`),e()};document.addEventListener(`scroll`,i(()=>r(!0)),{passive:!0}),window.addEventListener(`resize`,i(()=>r(!1))),window.addEventListener(`load`,()=>r(!1)),r(!1)}</script></aside><div class="flex flex-col gap-4 grow min-w-0"><article class="article base-card grow" data-pagefind-body><h1>Campus Meal Card on Your Wrist: Emulating Fully Encrypted NFC Cards with a Smartwatch</h1><div class="flex gap-2 not-prose flex-wrap"><div class="badge"><svg width="1em" height="1em" viewBox="0 0 24 24" class="w-6 h-6 mr-1" data-icon="material-symbols:edit-calendar-rounded"><symbol id="ai:material-symbols:edit-calendar-rounded"><path fill="currentColor" d="M5 22q-.825 0-1.412-.587T3 20V6q0-.825.588-1.412T5 4h1V3q0-.425.288-.712T7 2t.713.288T8 3v1h8V3q0-.425.288-.712T17 2t.713.288T18 3v1h1q.825 0 1.413.588T21 6v4.025q0 .425-.288.713t-.712.287t-.712-.288t-.288-.712V10H5v10h6q.425 0 .713.288T12 21t-.288.713T11 22zm9-1v-1.65q0-.2.075-.387t.225-.338l5.225-5.2q.225-.225.5-.325t.55-.1q.3 0 .575.113t.5.337l.925.925q.2.225.313.5t.112.55t-.1.563t-.325.512l-5.2 5.2q-.15.15-.337.225T16.65 22H15q-.425 0-.712-.287T14 21m6.575-4.6l.925-.975l-.925-.925l-.95.95z"/></symbol><use href="#ai:material-symbols:edit-calendar-rounded"></use></svg>12/15/2026</div><a href="/en/tags/nfc"><div class="badge"><svg width="1em" height="1em" viewBox="0 0 24 24" class="w-6 h-6 mr-1" data-icon="material-symbols:tag-rounded"><symbol id="ai:material-symbols:tag-rounded"><path fill="currentColor" d="m9 16l-.825 3.275q-.075.325-.325.525t-.6.2q-.475 0-.775-.375T6.3 18.8L7 16H4.275q-.5 0-.8-.387T3.3 14.75q.075-.35.35-.55t.625-.2H7.5l1-4H5.775q-.5 0-.8-.387T4.8 8.75q.075-.35.35-.55t.625-.2H9l.825-3.275Q9.9 4.4 10.15 4.2t.6-.2q.475 0 .775.375t.175.825L11 8h4l.825-3.275q.075-.325.325-.525t.6-.2q.475 0 .775.375t.175.825L17 8h2.725q.5 0 .8.387t.175.863q-.075.35-.35.55t-.625.2H16.5l-1 4h2.725q.5 0 .8.388t.175.862q-.075.35-.35.55t-.625.2H15l-.825 3.275q-.075.325-.325.525t-.6.2q-.475 0-.775-.375T12.3 18.8L13 16zm.5-2h4l1-4h-4z"/></symbol><use href="#ai:material-symbols:tag-rounded"></use></svg>NFC</div></a><a href="/en/tags/smart%20card"><div class="badge"><svg width="1em" height="1em" viewBox="0 0 24 24" class="w-6 h-6 mr-1" data-icon="material-symbols:tag-rounded"><use href="#ai:material-symbols:tag-rounded"></use></svg>Smart Card</div></a><a href="/en/tags/hardware"><div class="badge"><svg width="1em" height="1em" viewBox="0 0 24 24" class="w-6 h-6 mr-1" data-icon="material-symbols:tag-rounded"><use href="#ai:material-symbols:tag-rounded"></use></svg>Hardware</div></a></div><!-- 小屏（<md）没有侧栏目录：在正文顶部提供默认收起的目录，不进入搜索索引 --><details class="group collapsible md:hidden not-prose mt-4 rounded-xl bg-back" data-pagefind-ignore><summary class="flex items-center gap-2 px-4 py-2 font-bold cursor-pointer list-none [&amp;::-webkit-details-marker]:hidden"><svg width="1em" height="1em" viewBox="0 0 24 24" class="w-6 h-6" data-icon="material-symbols:toc-rounded"><symbol id="ai:material-symbols:toc-rounded"><path fill="currentColor" d="M4 17q-.425 0-.712-.288T3 16t.288-.712T4 15h12q.425 0 .713.288T17 16t-.288.713T16 17zm0-4q-.425 0-.712-.288T3 12t.288-.712T4 11h12q.425 0 .713.288T17 12t-.288.713T16 13zm0-4q-.425 0-.712-.288T3 8t.288-.712T4 7h12q.425 0 .713.288T17 8t-.288.713T16 9zm16 8q-.425 0-.712-.288T19 16t.288-.712T20 15t.713.288T21 16t-.288.713T20 17m0-4q-.425 0-.712-.288T19 12t.288-.712T20 11t.713.288T21 12t-.288.713T20 13m0-4q-.425 0-.712-.288T19 8t.288-.712T20 7t.713.288T21 8t-.288.713T20 9"/></symbol><use href="#ai:material-symbols:toc-rounded"></use></svg>Contents<svg width="1em" height="1em" viewBox="0 0 24 24" class="w-6 h-6 ml-auto transition-transform duration-slow group-open:rotate-90" data-icon="material-symbols:chevron-right-rounded"><use href="#ai:material-symbols:chevron-right-rounded"></use></svg></summary><nav aria-label="Contents"><ul class="flex flex-col pb-2"><li><a class="block py-1 pr-4 line-clamp-1 text-secondary hover:text-primary transition-colors pl-8" href="#prerequisites">Prerequisites</a></li><li><a class="block py-1 pr-4 line-clamp-1 text-secondary hover:text-primary transition-colors pl-8" href="#cracking-the-keys">Cracking the Keys</a></li><li><a class="block py-1 pr-4 line-clamp-1 text-secondary hover:text-primary transition-colors pl-8" href="#extracting-the-keys">Extracting the Keys</a></li><li><a class="block py-1 pr-4 line-clamp-1 text-secondary hover:text-primary transition-colors pl-8" href="#emulating-the-card">Emulating the Card</a></li><li><a class="block py-1 pr-4 line-clamp-1 text-secondary hover:text-primary transition-colors pl-8" href="#done">Done</a></li><li><a class="block py-1 pr-4 line-clamp-1 text-secondary hover:text-primary transition-colors pl-8" href="#troubleshooting">Troubleshooting</a></li><li><a class="block py-1 pr-4 line-clamp-1 text-secondary hover:text-primary transition-colors pl-8" href="#addendum-2021-10-02">Addendum (2021-10-02)</a></li><li><a class="block py-1 pr-4 line-clamp-1 text-secondary hover:text-primary transition-colors pl-8" href="#closing-notes">Closing Notes</a></li></ul></nav></details><p>This tutorial applies to <strong>NFC-enabled smartwatches and fitness bands</strong> that allow creating a <strong>blank access card</strong>, for emulating access cards or campus meal cards.</p>
+<p>Here is the finished result first (using a <strong>Xiaomi Watch</strong> as an example):</p>
+<p><img src="https://blog-cdn.vuiki.com/2023/11/4e6e2d22b8dc64ad333724ae7c413c7f.webp" alt="" loading="lazy" data-zoomable=""></p>
+<p>Before emulating a <strong>meal card</strong>, verify the following points or emulation/tapping may fail:</p>
+<ul>
+<li>Make sure it is an <strong>online (server-backed)</strong> card—meaning balances are stored in the cloud so tapping the watch keeps the physical card’s balance <strong>in sync</strong> (no responsibility taken if you get called in for a chat :) ).</li>
+<li>Make sure the reader does not verify <strong>Sector 0</strong> (which holds manufacturer info/UID), since most watch emulators cannot write Sector 0.</li>
+<li>Scan the card first with <strong>Mifare Classic Tool</strong> to inspect its tag info. If it reports <code>SAK 08</code>, it can usually be emulated (domestic semi-encrypted cards are mostly uncrackable—see the <strong>Addendum</strong> below).</li>
+</ul>
+<h2 id="prerequisites">Prerequisites</h2>
+<ol>
+<li>A <strong>PN532</strong> kit (around 30 RMB on Taobao) with a USB-to-TTL adapter—ask the seller to <strong>solder</strong> the pins for you.</li>
+</ol>
+<p><img src="https://blog-cdn.vuiki.com/2023/11/05a4ce64ed6c26bfd188633c913ec4bc.webp" alt="" loading="lazy" data-zoomable=""></p>
+<ol start="2">
+<li>
+<p>A Windows PC (the tool bundle here is Windows-only).</p>
+</li>
+<li>
+<p>A full-featured NFC Android phone (using a <strong>Xiaomi 8</strong> here) with <a href="https://www.icaria.de/mct/releases/">Mifare Classic Tool</a> installed (latest version recommended).</p>
+</li>
+<li>
+<p>Driver download: <a href="https://jmzzz.lanzout.com/iiQ7Alkh6ba">https://jmzzz.lanzout.com/iiQ7Alkh6ba</a> (updated 2022/01/24)</p>
+</li>
+<li>
+<p>Utility bundle download: <a href="https://jmzzz.lanzout.com/iLYV6lkxi9g">https://jmzzz.lanzout.com/iLYV6lkxi9g</a> (updated 2022/01/24)</p>
+</li>
+</ol>
+<h2 id="cracking-the-keys">Cracking the Keys</h2>
+<ol>
+<li>After installing the driver, plug the PN532 module into your PC, open <strong>Device Manager</strong>, and note the assigned <strong>COM port</strong>.</li>
+</ol>
+<p><img src="https://blog-cdn.vuiki.com/2023/11/989c94594a793c1fda19b1a7ffd18700.webp" alt="" loading="lazy" data-zoomable=""></p>
+<ol start="2">
+<li>Open <code>532破解全加密\破解\libnfc.conf</code> in <strong>Notepad</strong> and update it with your <strong>COM port</strong>.</li>
+</ol>
+<p><img src="https://blog-cdn.vuiki.com/2023/11/96c7eb8fa6bbdd88bc94a5a1eb98e60d.webp" alt="" loading="lazy" data-zoomable=""></p>
+<ol start="3">
+<li>Place the card on the PN532 module, launch the <code>.exe</code> inside the crack folder, and click <strong>Crack Fully Encrypted Card Keys</strong> until the same key (<code>Key A</code>) appears <strong>3 or more times in a row</strong>. Copy it and close the CMD window.</li>
+</ol>
+<p><img src="https://blog-cdn.vuiki.com/2023/11/a07ca19d6995f456320c575587d2f9a1.webp" alt="" loading="lazy" data-zoomable=""></p>
+<p><img src="https://blog-cdn.vuiki.com/2023/11/b165ba29b3cbfd5b1e63a3b978023d36.webp" alt="" loading="lazy" data-zoomable=""></p>
+<ol start="4">
+<li>Use the known <code>Key A</code> option to recover <code>Key B</code> (usually takes just a few minutes).</li>
+</ol>
+<p><img src="https://blog-cdn.vuiki.com/2023/11/d459c6deb59aef32e1d58ea69e332167.webp" alt="" loading="lazy" data-zoomable=""></p>
+<p>Once it finishes, a <strong><code>key.dump</code></strong> file will be generated in the same directory.</p>
+<p><img src="https://blog-cdn.vuiki.com/2023/11/adee036bcff76041d7729487e41a054e.webp" alt="" loading="lazy" data-zoomable=""></p>
+<h2 id="extracting-the-keys">Extracting the Keys</h2>
+<p>A smartwatch cannot directly emulate a fully encrypted card, so you need to extract the sector keys first.</p>
+<ol>
+<li>Open <code>532破解全加密\数据\Dump2Text.exe</code> and convert <code>key.dump</code> into a <code>.txt</code> file.</li>
+</ol>
+<p><img src="https://blog-cdn.vuiki.com/2023/11/0863d5238bfb0a2b0f844cc8f638ebf3.webp" alt="" loading="lazy" data-zoomable=""></p>
+<ol start="2">
+<li>Open <code>key.dump.txt</code> and copy the 16 sets of keys into a new <code>.txt</code> file (keys consisting entirely of <code>F</code>s can be omitted).</li>
+</ol>
+<p><img src="https://blog-cdn.vuiki.com/2023/11/c0640564ea47db6ac2ed06fd01beb7f0.webp" alt="" loading="lazy" data-zoomable=""></p>
+<h2 id="emulating-the-card">Emulating the Card</h2>
+<ol>
+<li>Turn on NFC on your phone, open <a href="https://www.icaria.de/mct/releases/">Mifare Classic Tool</a>, go to <strong>Edit/Add Key File → New File</strong>, paste in the keys, and save (if pasting all at once doesn’t work, add them line by line).</li>
+</ol>
+<p><img src="https://blog-cdn.vuiki.com/2023/11/ff1b6a78e818a49aa3e867d99c614289.webp" alt="" loading="lazy" data-zoomable=""></p>
+<p>Save once all keys are entered.</p>
+<ol start="2">
+<li>Select <strong>Read Tag</strong>, check the key file you just created, hold the physical card against the phone’s NFC area, and tap <strong>Start Mapping and Read Tag</strong>.</li>
+</ol>
+<p><img src="https://blog-cdn.vuiki.com/2023/11/c342fe60d035bd17c682875d4c4df4e5.webp" alt="" loading="lazy" data-zoomable=""></p>
+<ol start="3">
+<li>Save the dumped data (it only counts as a full success if every sector is read cleanly).</li>
+</ol>
+<p><img src="https://blog-cdn.vuiki.com/2023/11/d85bcdd3372406f05e06accb22551810.webp" alt="" loading="lazy" data-zoomable=""></p>
+<ol start="4">
+<li>Open <strong>Xiaomi Wear (Mi Fitness) → Profile → Cards → Add Access Card → Blank Access Card</strong>.</li>
+</ol>
+<p><img src="https://blog-cdn.vuiki.com/2023/11/b3ae09e12cfe2761867a9ba61e345432.webp" alt="" loading="lazy" data-zoomable=""></p>
+<ol start="5">
+<li>Go back to Mifare Classic Tool, select <strong>Write Tag → Write Dump (Clone)</strong>, select all sectors, pick the dump file you saved, hold your watch to the phone’s NFC area, and write.</li>
+</ol>
+<p><img src="https://blog-cdn.vuiki.com/2023/11/f26054a0df6965e512ae111b966691bc.webp" alt="" loading="lazy" data-zoomable=""></p>
+<p><img src="https://blog-cdn.vuiki.com/2023/11/7c5d37aec03a0d17dcd173f7168c7670.webp" alt="" loading="lazy" data-zoomable=""></p>
+<h2 id="done">Done</h2>
+<p>You can now tap your watch or band at the cafeteria or campus store ヾ(•ω•`)o.</p>
+<p>Tested working with screen-off tap at cafeterias, shops, and hot-water dispensers without any issues; top-ups work both online and via cash on the original card.</p>
+<h2 id="troubleshooting">Troubleshooting</h2>
+<p>If you run into a driver error in Device Manager, right-click the device → <strong>Properties → Driver → Update Driver → Browse my computer for drivers → Let me pick from a list</strong>, and pick the <strong>2008</strong> driver version.</p>
+<p><img src="https://blog-cdn.vuiki.com/2023/11/da2c4eaa77abf35152b3f16e2758c5d3.webp" alt="" loading="lazy" data-zoomable=""></p>
+<p><img src="https://blog-cdn.vuiki.com/2023/11/831060f3503afd7b2375c8cfe97300de.webp" alt="" loading="lazy" data-zoomable=""></p>
+<h2 id="addendum-2021-10-02">Addendum (2021-10-02)</h2>
+<p>For <strong>domestic semi-encrypted cards</strong> that lack the known vulnerability, a PN532 can only attempt brute-force cracking, which is slow and mostly comes down to luck.</p>
+<p><img src="https://blog-cdn.vuiki.com/2023/11/bcd588562353adaabc7bba59378e11e1.webp" alt="" loading="lazy" data-zoomable=""></p>
+<p>Reading with default keys.</p>
+<p><img src="https://blog-cdn.vuiki.com/2023/11/c3413886b68bc7472195d0d44ae8b0e6.webp" alt="" loading="lazy" data-zoomable=""></p>
+<p>Stuck during full-encryption cracking.</p>
+<h2 id="closing-notes">Closing Notes</h2>
+<p>Some details were adapted from posts by CoolApk user @赵s哥 and others—thanks to them.</p>
+<p>The drivers and tools are sourced from the internet and are for educational/research use only.</p>
+<p>If anything in this guide is incomplete, feel free to share in the comments.</p>
+</article><nav class="flex gap-4"><div class="flex-1"></div><a href="/en/posts/meta-quest2" class="flex-1 min-w-0 card p-3 text-right"><p class="text-secondary text-sm mb-1">Next →</p><p class="font-bold truncate">Meta Quest 2 VR: Mini Review &amp; Setup Guide</p></a></nav><script type="module">var e=`https://cdn.jsdelivr.net/npm/twikoo@1.7.19/dist/twikoo.all.min.js`,t=`sha384-7t5myh0NkFeyySL48FLh7/CLgbIezGw08uJ8be7tbH7Ko9ZOMVW5oCy+0xviw0j/`,n=document.getElementById(`comment`),r=n?.dataset.twikooUri;if(n&&r){let i=n.dataset.twikooLang||document.documentElement.lang||navigator.language,a=n.dataset.twikooPath,o=e=>{console.error(`Failed to load Twikoo comments:`,e),n.classList.remove(`h-64`,`animate-pulse`,`bg-back`),n.removeAttribute(`aria-label`),n.textContent=n.dataset.unavailable??``},s=()=>{n.classList.remove(`h-64`,`animate-pulse`,`bg-back`),n.classList.add(`animate-fade-in`),n.removeAttribute(`role`),n.removeAttribute(`aria-label`)},c=document.createElement(`script`);c.src=e,c.integrity=t,c.crossOrigin=`anonymous`,c.onload=()=>{let e=window.twikoo;if(typeof e?.init!=`function`){o(Error(`The Twikoo UMD global is unavailable`));return}try{let t={envId:r,el:`#comment`,lang:i};a&&(t.path=a),e.init(t).then(s).catch(o)}catch(e){o(e)}},c.onerror=()=>o(Error(`Failed to load ${e}`)),document.head.appendChild(c)}</script></div></div></main><footer class="relative mt-auto bg-base h-16 shrink-0 py-2"><div class="container-global text-secondary text-sm flex flex-col justify-center h-full"><div>&copy; 2026 Jazee</div><div>Powered by <a class="text-primary hover:text-secondary hover:underline transition-colors" href="https://github.com/Jazee6/astro-blur" target="_blank" rel="noopener noreferrer">Astro Blur</a> 2.1.0</div></div></footer></body></html><script type="module" src="/_astro/ImageZoom.astro_astro_type_script_index_0_lang.B34orBTO.js"></script><script type="module">window.addEventListener(`load`,()=>{let e=decodeURIComponent(location.hash.slice(1));e&&document.getElementById(e)?.scrollIntoView({block:`start`})});</script>
