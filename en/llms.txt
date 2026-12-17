@@ -1,0 +1,39 @@
+# Vuiki
+
+> Jazee's personal blog. Powered by Astro Blog Theme Blur.
+
+- **Author**: Jazee
+- **Home**: https://vuiki.com/en/
+- **Language**: en
+- **RSS**: https://vuiki.com/en/rss.xml
+- **Sitemap**: https://vuiki.com/sitemap-index.xml
+- **Profiles**: [GitHub](https://github.com/Jazee6)
+- **Other Languages**: [中文](https://vuiki.com/llms.txt)
+
+## Pages
+
+- [About](https://vuiki.com/en/about/): About Vuiki and author Jazee, including contact links and content license.
+- [Projects](https://vuiki.com/en/projects/): Projects and open-source works
+- [Links](https://vuiki.com/en/links/): Friend links
+- [Tags](https://vuiki.com/en/tags/): All tags
+
+## Posts
+
+- [What's New in Cloudflare AI Web 6.0](https://vuiki.com/en/posts/cloudflare-ai-web-v6/) ([Markdown](https://vuiki.com/en/posts/cloudflare-ai-web-v6.md)): Cloudflare AI Web 6.0 is out: unified in-chat image generation with reference-image reuse, zero-key AI Gateway hosting and Personal Providers, document/web/AI Search context injection, a 6-tab Settings center with an independent Usage Ledger, offline PWA support, and a 5.x upgrade guide. (2026-11-25 [Cloudflare, Cloudflare AI Web, AI Gateway, PWA, Release])
+- [Every Chat Is Its Own Server: Building a Telegram-Style App on Cloudflare's Free Plan](https://vuiki.com/en/posts/building-chat-room-is-own-server/) ([Markdown](https://vuiki.com/en/posts/building-chat-room-is-own-server.md)): How Web Chat runs private chats, groups, calls and end-to-end encrypted secret chats on the Cloudflare Workers Free plan: one Durable Object per chat and per user, one hibernating WebSocket per device, and an architecture shaped around 100,000 row writes a day. (2026-10-13 [Cloudflare, Durable Objects, WebSocket, WebRTC, Local-first])
+- [Running a Full OAuth 2.1 Authorization Server on Cloudflare Workers and D1: How Easy Auth Was Built](https://vuiki.com/en/posts/easy-auth/) ([Markdown](https://vuiki.com/en/posts/easy-auth.md)): Building a self-hosted, OAuth 2.1 / OIDC-compliant identity provider on Cloudflare Workers, D1 and TanStack Start with no always-on costs, and the engineering decisions behind explicit identity linking, session caching and Passkey boundaries. (2026-09-06 [Cloudflare, OAuth, Better Auth, TanStack, Security])
+- [Meta Quest 2 VR: Mini Review & Setup Guide](https://vuiki.com/en/posts/meta-quest2/) ([Markdown](https://vuiki.com/en/posts/meta-quest2.md)): A hands-on mini review of the Meta Quest 2 along with a practical setup, sideloading, casting, and PCVR streaming guide. (2022-02-15 [VR, Hardware, Gaming])
+- [Campus Meal Card on Your Wrist: Emulating Fully Encrypted NFC Cards with a Smartwatch](https://vuiki.com/en/posts/wear-card/) ([Markdown](https://vuiki.com/en/posts/wear-card.md)): A step-by-step guide to emulating encrypted access/meal cards on NFC smartwatches and fitness bands that support blank access cards. (2021-02-12 [NFC, Smart Card, Hardware])
+
+## Projects
+
+- [Lab](https://lab.vuiki.com/zh) ([Repo](https://github.com/Jazee6/lab)): Local-first experiments and utilities running on your device, including image tools, cloud clipboard, direct file transfer, and on-device AI
+- [Bangumi X](https://bgmx.jaze.top) ([Repo](https://github.com/Jazee6/bangumi-x)): An anime tracking app powered by Bangumi, available on the web and WeChat Mini Program
+- [Web Chat](https://chat.vuiki.com) ([Repo](https://github.com/Jazee6/web-chat)): A Telegram-style chat app that runs on the Cloudflare Workers free plan
+- [Easy Auth](https://account.vuiki.com) ([Repo](https://github.com/Jazee6/easy-auth)): A self-hosted OIDC and SSO service built on Better Auth
+- [Cloudflare AI Web](https://ai.vuiki.com) ([Repo](https://github.com/Jazee6/cloudflare-ai-web)): A Cloudflare AI web platform with one-click deployment
+- [Astro Blur](https://vuiki.com) ([Repo](https://github.com/Jazee6/astro-blur)): A static blog theme built with Astro
+
+## Optional
+
+- [Full Markdown Corpus](https://vuiki.com/en/llms-full.txt): Complete Markdown content of all posts and pages in this language.

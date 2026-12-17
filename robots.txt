@@ -1,3 +1,5 @@
 User-agent: *
 Allow: /
+Disallow: /pagefind/
+
 Sitemap: https://vuiki.com/sitemap-index.xml

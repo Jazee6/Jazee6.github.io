@@ -1,0 +1,1311 @@
+# Vuiki
+
+> Jazee 的个人博客，基于 Astro Blog Theme Blur 构建。
+
+Author: Jazee
+Site: https://vuiki.com/
+Language: zh-CN
+
+---
+
+## Pages
+
+### 关于
+URL: https://vuiki.com/about/
+
+import {Icon} from 'astro-icon/components'
+import {socialLinks} from '../../config'
+import {resolveLocalizedText} from '../../utils/i18n'
+
+<div className="flex self-center mt-2 gap-2">
+    {
+        socialLinks.map((link) => {
+            const isHttp = /^https?:\/\//i.test(link.url);
+            return (
+                <a href={link.url}
+                   target={isHttp ? "_blank" : undefined}
+                   rel={isHttp ? "me noopener noreferrer" : undefined}
+                   aria-label={resolveLocalizedText(link.label, 'zh')}>
+                    <Icon class="w-8 h-8 hover:text-secondary transition-colors" name={link.icon}/>
+                </a>
+            );
+        })
+    }
+</div>
+
+本站内容默认采用 [CC BY-NC 4.0](https://creativecommons.org/licenses/by-nc/4.0/) 协议。
+
+---
+
+## Projects
+
+- **Lab**: 在你设备上运行的试验与小工具，包含图片处理、云剪贴板、文件直传与本机 AI (https://lab.vuiki.com/zh | Repo: https://github.com/Jazee6/lab)
+- **Bangumi X**: 基于 Bangumi 的追番应用，支持网页端和微信小程序 (https://bgmx.jaze.top | Repo: https://github.com/Jazee6/bangumi-x)
+- **Web Chat**: 可运行在 Cloudflare Workers 免费方案上的类 Telegram 聊天应用 (https://chat.vuiki.com | Repo: https://github.com/Jazee6/web-chat)
+- **Easy Auth**: 基于 Better Auth 的自托管 OIDC 与单点登录服务 (https://account.vuiki.com | Repo: https://github.com/Jazee6/easy-auth)
+- **Cloudflare AI Web**: 支持一键部署的 Cloudflare AI 平台 (https://ai.vuiki.com | Repo: https://github.com/Jazee6/cloudflare-ai-web)
+- **Astro Blur**: 基于 Astro 构建的静态博客主题 (https://vuiki.com | Repo: https://github.com/Jazee6/astro-blur)
+
+---
+
+## Posts
+
+---
+
+# Cloudflare AI Web 6.0 新功能导览
+
+> Cloudflare AI Web 6.0 正式发布，全面介绍统一会话内生图与参考图复用、AI Gateway 零密钥与 Personal Provider、文档网页与 AI Search 知识库、6 标签设置中心与独立用量账本、PWA 离线可用及 5.x 升级指南。
+
+- **URL**: https://vuiki.com/posts/cloudflare-ai-web-v6/
+- **Author**: Jazee
+- **Published**: 2026-11-25
+- **Updated**: 2026-11-26
+- **Tags**: Cloudflare, Cloudflare AI Web, AI Gateway, PWA, Release
+- **Language**: zh-CN
+
+---
+
+Cloudflare AI Web 6.0 已经正式发布。
+
+这个开源项目基于 Cloudflare Workers AI 与 AI Gateway，把聊天记录、模型排列和个人设置全部保存在浏览器本地，支持一键部署到 Cloudflare Workers、Vercel 和 Docker，在线体验站位于 [ai.vuiki.com](https://ai.vuiki.com)。
+
+比起 5.x，6.0 是一次围绕日常体验的全面升级。除了将底层从 Next.js 换成更轻量的 TanStack Start 与 Vite 8，更直接的变化是补齐了几块呼声最高的新功能，同一会话里边聊边画图、访客自带 API Key、所有文本模型都能读文档抓网页查知识库、全新的 6 标签设置中心与独立用量账本，以及开箱即用的 PWA 离线访问。
+
+![Cloudflare AI Web 5.x 与 6.0 核心体验升级速览](https://blog-cdn.vuiki.com/2026/11/927c73e132f6ba129c222c57f76d9eaa.avif)
+
+## 一、聊天与生图合体，同一会话里边聊边改图
+
+5.x 时期，生图被拆在一个独立页面里，历史记录也单独存放。聊完创意想出图需要切页面复制提示词，画完想让视觉模型帮忙看构图或润色提示词，还得先下载图片再传回聊天页。
+
+6.0 删除了独立生图页面，全局收口成一个统一的模型选择器。在任意普通对话里切到生图模型，输入框会自动切入生图模式并展开参数面板，发出后直接把生成结果留在当前对话流中。
+
+![Cloudflare AI Web 6.0 统一会话界面，同一对话内完成推理回答与 FLUX.2 生图，支持参数调节与参考图复用](https://blog-cdn.vuiki.com/2026/11/128070112eee737011ee9c033c404927.avif)
+
+合并带来两个很顺手的连贯用法。
+
+- **最多 4 张参考图连续改图**，像 FLUX.2、OpenAI Images、Gemini 这类支持参考图的模型，既可以从本地上传图片，也可以直接点选当前会话里刚刚生成的图片继续编辑。生图请求只看当前提示词和选中的参考图，不会被前文几十轮闲聊干扰。
+- **切回视觉模型直接续聊**，刚画完图，把模型切回支持识图的对话模型就能接着讨论这张图，不用手动下载再上传。系统会按不同生图模型家族自动适配参数面板，切换模型时保留兼容参数，重画未锁 Seed 时自动重新随机并跳过缓存。
+
+老用户升级也不用担心旧图丢失。首次打开 6.0 时，5.x 的旧生图记录会自动无损迁移为一条名为 `Image History` 的普通会话，照常浏览和重画。
+
+## 二、AI Gateway 零密钥托管与访客自带 Personal Provider
+
+日常用多模型客户端，大家往往既想白嫖 Workers AI 的免费模型，又想在同一个界面里顺手调用 OpenAI、Claude、Gemini 或 DeepSeek。5.x 需要把上游密钥和模型列表写进好几个环境变量里，维护成本高，也不够放心。
+
+6.0 把外部模型分成站长配置与访客自带两条路线。
+
+站长侧先把上游 API Key 托管在 Cloudflare AI Gateway 的 BYOK（全计划免费）或 Unified Billing 里，应用端只需一行 `CF_AI_GATEWAY_MODELS` 声明开放哪些模型，也支持 `dynamic/*` 动态路由，部署环境不再保存任何上游密钥。声明的外部模型会自动排在模型选择器最前面。
+
+访客侧新增了 **Personal Provider**。打开 **设置 → 服务商**，访客可以填入自己的 API Key，接入 OpenAI、Anthropic、Google AI Studio、DeepSeek、Grok、Mistral、Groq、Cerebras、Perplexity AI、Cohere 共 10 家第三方服务商，连 OpenAI 和 Gemini 的生图模型也一并支持。
+
+![Cloudflare AI Web 6.0 设置 → 服务商（Providers）页面，展示本地存密提示、本部署网关与自有网关模式及模型列表获取入口（本地开发实例演示数据）](https://blog-cdn.vuiki.com/2026/11/dfe14a2360fa0ac75c0aeca002ca53a8.avif)
+
+添加模型时可以直接一键拉取服务商的模型列表勾选，免去手动拼写模型 ID；网关既可以走当前部署站点的 AI Gateway，也可以填访客自己的 Cloudflare AI Gateway。
+
+安全和隐私边界也提前立好了。访客的 API Key 仅保存在当前浏览器本地存储，服务端绝不落盘、不写入错误日志、也不会进入导出的备份文件；经由站长网关转发时，系统会强制要求携带访客自有 Key 并禁止动态路由，避免消耗部署方余额。此外，`CF_ACCOUNT_ID` 和 `CF_WORKERS_AI_TOKEN` 已改为可选变量，所有环境变量留空也能直接跑成一个清爽的纯个人多模型客户端。
+
+## 三、传文档、贴网页、连知识库，所有文本模型平等可用
+
+很多聊天客户端把读文档、抓网页和查知识库做成模型 Tool Calling，可 Workers AI 上大量免费轻量模型并不擅长稳定调用工具，一旦失败或者陷入重试循环，体验很差还容易耗光配额。
+
+6.0 把三类外部资料统一前置到模型推理之前，由服务端先整理干净再拼进当轮上下文，所有文本对话模型都能平等受益。
+
+```mermaid
+flowchart TD
+  Input["发送消息时附带资料"]
+  Doc["传文档\n55 类格式，富文档免费转 Markdown"]
+  URL["贴网页链接\n直连 Markdown → 免费静态解析 → 动态页按需无头浏览器"]
+  RAG["开知识库开关\nCloudflare AI Search 检索相关片段并附带来源引用"]
+  Infer["拼入当前上下文 → 任意文本对话模型直接回答"]
+
+  Input --> Doc --> Infer
+  Input --> URL --> Infer
+  Input --> RAG --> Infer
+```
+
+- **文档附件**，单文件上限 4 MiB，单条消息最多 4 个附件，覆盖 40 种代码与纯文本格式以及 PDF、Word、Excel、Numbers、CSV、HTML、XML 等 15 种常见富文档。富文档由 Workers AI `toMarkdown` 转换且不消耗 Neurons 额度，提取结果按段落截断在 24,000 字符以内，浏览器本地只保留 Markdown 文本，不存原始大文件。
+- **网页正文提取**，采用三级“零额度优先”策略。第一步直连请求，碰到原生支持 Markdown 输出的站点直接取用；第二步下载静态 HTML，只要不是纯客户端渲染的空白壳就免费转为 Markdown；只有遇到动态渲染网页或反爬页面，且站长配了 `CF_BROWSER_RUN_TOKEN` 时，才按需调用 Cloudflare Browser Run 无头浏览器，遇到限流不反复重试，保护每天 10 分钟的免费配额，同时内置内网地址拦截等安全防护。
+- **只读知识库（RAG）**，接入 Cloudflare AI Search，站长在 `CF_AI_SEARCH_INSTANCES` 白名单里配置可用实例。对话时开启知识库开关，系统会结合最近几轮对话检索最相关的 5 条片段注入上下文，并在回复下方附带来源和简短摘录，重试时会重新检索更新。
+
+## 四、全新 6 标签设置中心、模型编排与独立用量账本
+
+6.0 将原本局促的设置弹窗升级为独立的 6 标签设置中心，拆分为常规、模型、服务商、语音、用量和数据六个页面。
+
+**自由编排模型列表。** 在 **设置 → 模型** 页面，模型太多时可以隐藏不常用项、新建自定义分组、重命名或整组隐藏，也支持拖拽调整分组与模型的顺序，把顺手的模型放在最上面，并支持一键清理上游已下线的失效条目。
+
+**独立用量账本（Usage Ledger）。** 传统本地统计通常靠遍历留存聊天记录求和，只要删掉旧会话或点重试覆盖回答，实际花掉的 Token 和费用就从统计里消失了。6.0 在 **设置 → 用量** 维护了一本独立账本，每条回复完成即记录 Token、模型名与估算费用。
+
+![Cloudflare AI Web 6.0 设置 → 用量（Usage Ledger）页面，展示 7/30/90 天按模型堆叠费用柱状图与可排序明细表（本地开发实例演示数据）](https://blog-cdn.vuiki.com/2026/11/3e710b283c674be25ab66d544f0bc8ed.avif)
+
+用量页支持切换 7 天、30 天和 90 天视图，展示按日堆叠的 Top 5 模型费用柱状图以及可排序明细表。Workers AI 自动按官方目录单价计算，外部与个人模型支持本地自定义单价，命中 AI Gateway 缓存的请求计为 `$0`。清空会话或反复重试都不会动到账本数据，导出备份也会一并带走并在导入时按 ID 合并。
+
+**一批贴心的日常体验补充。**
+
+- 浏览器原生语音输入与朗读，动口就能发消息、听回复。
+- 自定义系统提示词（Custom Instructions）与 AI Gateway 缓存开关。
+- 对话记录 JSON 完整备份导出与导入，可选是否包含聊天图片。
+- 输入框底部清晰拆分“下一轮实际发给模型的消息数”与“模型实报的上下文窗口占用率”，悬停在助手回复上可直接看到生成模型名称。
+- 支持通过 `APP_ANNOUNCEMENT` 在右上角配置多语言公告条，用户关闭后不会重复打扰，直到公告内容变更才再次提示。
+
+## 五、PWA 离线翻记录、流畅度提升与更轻的底层
+
+6.0 补上了 PWA 支持，可以直接安装到桌面或手机主屏。首次访问后即使断网，依然可以离线打开应用翻看本地保存的聊天记录与图片。缓存策略保持克制，所有对话接口从不缓存，首访也不会一口气预加载用不到的代码高亮语言包。
+
+渲染流畅度也有针对性改善。Markdown、数学公式与代码高亮改为按需加载，不拖慢首页首次打开；高速流式回复采用 50 毫秒批处理与按行增量代码高亮，输出大段代码时滚动依然顺滑。
+
+顺带提一句底层升级带来的实在好处。6.0 从 Next.js 16 切到了 TanStack Start 加 Vite 8，页面退回纯静态外壳。部署在 Cloudflare Workers 免费计划上时，访问首页、切设置页和刷新历史链接全部由静态资产直出，不再白白消耗 Workers 的免费 CPU 额度，只有真正发消息、生图和预处理资料才触发 Worker。同时延续一套代码自动适配 Cloudflare Workers、Vercel 和 Docker 三端部署。
+
+## 5.x 升级到 6.0 快速清单
+
+如果你已经在自托管 5.x，升级前核对这四项即可顺利切换。
+
+1. **Vercel 修改 Framework Preset**，在项目设置的 Build and Deployment 中将 Framework Preset 改为 `Other`，清空自定义的 Build Command 与 Output Directory 后重新部署。
+2. **迁移外部模型环境变量**，移除旧的 `CF_AI_GATEWAY_PROVIDERS`、`NEXT_PUBLIC_CF_AI_GATEWAY_PROVIDERS` 和 `GOOGLE_API_KEY`，把上游密钥托管进 Cloudflare AI Gateway BYOK，再用单行 `CF_AI_GATEWAY_MODELS` 声明外部模型。如果仅作个人多模型客户端，`CF_ACCOUNT_ID` 与 `CF_WORKERS_AI_TOKEN` 也可留空。
+
+```bash
+CF_AI_GATEWAY_MODELS="google-ai-studio/gemini-4-hydrogen?name=Gemini+4+Hydrogen&input=image,search&contextWindow=1048576,openai/gpt-5?input=image&reasoning=true&contextWindow=400000,dynamic/smart-chat?name=Smart+Chat"
+```
+
+3. **按需配置扩展变量**，需要抓取纯前端动态网页再配 `CF_BROWSER_RUN_TOKEN`，需要接入知识库再配 `CF_AI_SEARCH_TOKEN` 与白名单 `CF_AI_SEARCH_INSTANCES`。
+4. **Docker 与浏览器数据无感迁移**，Docker 镜像保持原有启动方式；浏览器首次打开 6.0 会自动迁移旧偏好和生图历史，无需手动操作。
+
+完整源码与部署文档位于 [github.com/Jazee6/cloudflare-ai-web](https://github.com/Jazee6/cloudflare-ai-web)，在线体验站运行在 [ai.vuiki.com](https://ai.vuiki.com)。
+
+---
+
+# 每个聊天都是独立服务器，怎么在 Cloudflare 免费方案上搓一个类 Telegram 聊天应用
+
+> 拆解 Web Chat 如何在 Cloudflare Workers 免费额度里跑通私聊、群聊、音视频通话和端到端加密私密聊天，以及每天十万行写入上限如何倒逼出整套架构。
+
+- **URL**: https://vuiki.com/posts/building-chat-room-is-own-server/
+- **Author**: Jazee
+- **Published**: 2026-10-13
+- **Updated**: 2026-11-24
+- **Tags**: Cloudflare, Durable Objects, WebSocket, WebRTC, Local-first
+- **Language**: zh-CN
+
+---
+
+我做了个叫 [Web Chat](https://chat.vuiki.com) 的聊天应用，交互照着 Telegram 来的。
+
+私聊和群聊支持回复、编辑、撤回、表情回应、置顶、转发、提及和已读回执，图片、视频、文件、语音消息和贴纸也都齐了。一对一和多人音视频通话带屏幕共享，多设备端到端加密的私密聊天也做了。装成 PWA 能收推送通知，断网还能照常翻记录。
+
+这整套东西全跑在 Cloudflare 开发者平台上，目标就一个，塞进 **Workers 免费方案** 里，每个月一分钱不花。没有虚拟机，没有容器，没有 Redis，也没有 Postgres。每一个聊天都是一个带独立 SQLite 的 Durable Object，每一个用户也是。
+
+零预算这根红线，最后改写了架构里的几乎每一个决定。
+
+## 先算一笔免费额度的账
+
+大部分架构文章都习惯从功能讲起，我这篇得反过来，先从账单算起。只要你决定每个月一分钱不花，免费方案里的那几条上限就会直接接管你的设计。
+
+先看 2026 年 9 月 28 日这一版里卡脖子的额度。
+
+| 产品 | 指标 | 免费额度 |
+| --- | --- | --- |
+| Workers | 请求数 | 100,000 / 天 |
+| Workers | CPU 时间 | 10 ms / 次调用 |
+| Durable Objects | 请求数 | 100,000 / 天 |
+| Durable Objects | 活跃时长 | 13,000 GB-s / 天 |
+| Durable Objects | SQL 写入行数 | 100,000 / 天 |
+| Durable Objects | SQL 读取行数 | 5,000,000 / 天 |
+| KV | 写入次数 | 1,000 / 天 |
+| Queues | 操作次数 | 10,000 / 天 |
+| Realtime SFU / TURN | 出站流量 | 1,000 GB / 月 |
+
+把整套架构捏出形状的，主要是这里面的三条。
+
+**SQL 写入行数** 最紧。每天十万行听起来不少，可索引更新算写入，`setAlarm()` 算写入，删一行数据也算写入。相比之下读取便宜了五十倍，所以我干脆拿读去换写，能少建一个索引就少建一个，小表直接扫也无所谓。
+
+紧接着卡人的是 **活跃时长**，每天 13,000 GB-s。按每个对象 128 MB 算，整个账号一天加起来大概只有 **29 个对象小时**。只要有两个对象一直醒着不休眠，全天额度当场见底。凡是长连接或者长驻对象，都必须能随时休眠。
+
+还有 **请求数**，群聊扇出最吃这一项，每次对 Durable Object 发起 RPC 调用都算一次。
+
+剩下的几条额度基本直接把备选组件排除了。KV 每天只有 1,000 次写入，肯定不能放用户级或者消息级的数据。Queues 每天一万次操作，也进不了发消息的热路径。Cloudflare Images 每个月才给 5,000 次图片转换，缩略图只能另找地方算。
+
+预算摊在桌上了，系统该长什么样也就清楚了。
+
+## 每个聊天都是服务器，每个用户也是
+
+聊天的业务拆到底，天然就有两块各自管各自的一致性边界。一块归聊天管，消息顺序、成员名单、谁有什么权限全看它。另一块归用户管，会话列表、登录过的设备、还有哪些消息没读，都在用户这边。
+
+所以我只建了两种 Durable Object，背后各带一份 SQLite。
+
+每个聊天对应一个 `ChatDO`，消息记录、序列号和成员名单都以它为唯一准星。每个用户对应一个 `UserDO`，手里攥着这个用户的会话列表，一个聊天占一行，顺便管着他的设备和推送订阅，所有设备的 WebSocket 也全连到这儿。
+
+至于 D1，只留给 better-auth 存用户、会话和关联账号，再加上少数必须全局查的表。
+
+```mermaid
+flowchart LR
+  subgraph Browser["浏览器 (PWA)"]
+    UI["React 界面"]
+    SYNC["主标签页同步 Worker<br/>OPFS 上的 SQLite WASM<br/>单条 WebSocket"]
+    UI <--> SYNC
+  end
+
+  subgraph CF["Cloudflare 单一 Worker 部署"]
+    ASSETS["静态资源<br/>(免费不限量)"]
+    W["Worker<br/>Hono + better-auth"]
+    UDO["UserDO 每用户一个<br/>会话、设备、长连接"]
+    CDO["ChatDO 每聊天一个<br/>消息记录、成员"]
+    D1[("D1<br/>用户、会话、账号")]
+    R2[("R2<br/>媒体文件与公开自定义域名")]
+  end
+
+  Browser -- "HTTPS" --> ASSETS
+  SYNC -- "休眠 WebSocket" --> W --> UDO
+  UDO -- "RPC" --> CDO
+  CDO -- "扇出 RPC" --> UDO
+  W --> D1
+  SYNC -- "预签名 PUT" --> R2
+  Browser -- "经 CDN 拉取媒体" --> R2
+```
+
+这套结构看着挺大，靠几个小设计把开销压得很低。
+
+私聊的聊天 ID 直接按规则拼出来，`p:{smaller user id}:{larger user id}`。点开一个私聊根本不用查全局目录，两个人同一秒给对方发消息也不会撞出两个重复会话。群聊 ID 则直接用 128 位随机值。
+
+`ChatDO` 完全不对外暴露，外网流量碰不到它，只有 `UserDO` 和 Worker 能通过 RPC 调它。受信任的 `UserDO` 把调用者身份传进去，`ChatDO` 只管查成员资格和权限。数据归属也是单向的，成员关系以 `ChatDO.members` 为准，用户侧的会话列表只是派生视图，任何变动都先落到 `ChatDO`，再扇出给每个成员的 `UserDO`。
+
+你可能会问，干嘛不把消息直接塞进 D1 呢？
+
+我一开始也想过，可 D1 一个库同时只有一个写入者，全站聊天挤在一张库里抢写，序列号的并发竞争还得我自己写代码兜底，而且实时推送最后照样离不开 Durable Objects。要是退一步搞一个全局单例 Durable Object，它自己又成了瓶颈。拆成每个聊天一个对象以后，每个会话都自带一套小服务器和独立存储，单个对象每秒大约能扛 1,000 次请求，二十人小群怎么聊都打不满。
+
+## 白捡来的并发正确性
+
+用上 Durable Objects 之后，好几件平时得上锁、写事务才能保证的事，平台直接替你办了。
+
+对象内部是单线程执行加输入门控的，在 `ChatDO` 里发下一个序列号天然串行，连锁都不用写。输出门控保证前面的 SQLite 写入落盘之前，响应绝不会发出去，客户端只要收到 `seq`，消息就肯定稳稳躺在磁盘里了。再加上 `ctx.storage.sql.exec` 本身是同步的，一次事件里的几条写操作天生具备原子性。
+
+序列号这块，我借用了 Telegram MTProto 的思路，一共设了三个编号。
+
+| 编号 | 作用域 | 递增时机 | 用途 |
+| --- | --- | --- | --- |
+| `seq` | 单个聊天 | 每来一条新消息 | 排序、分页、消息的永久编号 |
+| `chat_pts` | 单个聊天 | 消息发生任何变化，包括新发、编辑、撤回、表情回应 | 单个聊天内的增量同步 |
+| `user_pts` | 单个用户 | 会话行、设置、联系人或近期通话发生变动 | 同步整个聊天列表 |
+
+编辑和撤回不会动 `seq`，但其他设备还是得增量把变化拉下来，所以每个聊天才拆出两个号。
+
+按常规写法，很多人会单独建一行计数器，来一条消息就加一。可算算账就知道亏大了，每条消息都要白白多交一行写入，一直交到天荒地老。我干脆把计数器行砍了，每条消息自己记着自己的 `seq` 和 `pts`，对象醒来的时候扫一眼 `max()` 就恢复出来了。
+
+```typescript
+// server/src/chat-do.ts（构造函数中）
+// 序列号不单独存计数器行，对象唤醒时直接用 max() 恢复
+const tops = this.sql.one<{ seq: number | null; pts: number | null }>(
+  'SELECT max(seq) AS seq, max(pts) AS pts FROM messages',
+)
+this.topSeq = tops?.seq ?? 0
+this.chatPts = tops?.pts ?? 0
+```
+
+`UserDO` 的 `user_pts` 也照搬这招，把所有带 `pts` 列的表各自取最大值再比一遍。未读数同样不落库，什么时候要看，直接拿 `top_seq` 减去 `last_read_seq` 算出来就行。
+
+## 一台设备只留一条休眠 WebSocket
+
+聊完数据边界，回到连接这块。
+
+每台设备只维持一条 WebSocket，直连自己对应的 `UserDO`，走 Hibernation API。这个选型全靠 Cloudflare 的三条计费规则撑着。
+
+持有 WebSocket 但支持休眠的对象，闲着的时候不计活跃时长。进来的 WebSocket 消息按每 20 条算 1 次请求。用 `setWebSocketAutoResponse` 配好的自动回复压根不计费。
+
+心跳包因此完全不会把对象吵醒，连接状态塞进 socket 的 attachment 里，睡醒照样还在。
+
+```typescript
+// server/src/user-do.ts（节选）
+constructor(ctx: DurableObjectState, env: Env) {
+  super(ctx, env)
+  // ...
+  // 运行时直接替对象回 pong，全程不唤醒对象
+  ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair(PING, PONG))
+}
+
+override async fetch(request: Request): Promise<Response> {
+  // ... Worker 已经验完会话并写好了身份请求头
+
+  // 同一台设备只保留一条连接
+  for (const old of this.ctx.getWebSockets(deviceId)) old.close(CLOSE_REPLACED, 'replaced')
+
+  const { 0: client, 1: server } = new WebSocketPair()
+  this.ctx.acceptWebSocket(server, [deviceId])
+  // 连接状态放进 attachment，休眠唤醒后依然保留
+  server.serializeAttachment({
+    user_id: userId,
+    device_id: deviceId,
+    since: Date.now(),
+    visible: false,
+    hidden_at: 0,
+    viewing: [],
+  } satisfies Attachment)
+  return new Response(null, { status: 101, webSocket: client })
+}
+```
+
+几乎所有业务调用都走这条连接。发消息、翻历史记录、标已读、拉起通话，全是 WebSocket 上的数据帧，`UserDO` 收到后再走 RPC 转发给对应的 `ChatDO`。HTTP 只留给 WebSocket 干不了的活，比如登录登出、签上传链接、抓网页预览。进来的那一帧本身只占二十分之一次请求，也不扣 Workers 的请求配额，开销大头都在它背后触发的 `ChatDO` 和其他 `UserDO` RPC 上，后面算账的表记的也就是这笔。
+
+为了保证对象真能睡着，我给每个对象定了条死规矩，里面绝不能出现 `setTimeout` 和 `setInterval`。只要挂着一个定时器，对象就一直醒着扣时长。需要过期的东西全靠存时间戳，读的时候再判断。实在得延后执行的任务走 Alarm，而且要把多次 `setAlarm` 合并起来，因为调一次就算一行写入。
+
+其他方案我也掂量过。SSE 配 HTTP POST 会把每次上行发消息都变成一次 Worker 请求。每个打开的聊天单独连一条线到 `ChatDO`，连接数和请求数翻着跟头涨，聊天列表最后还是得再开一条用户级连接。长生命周期的 RPC 会话又得在内存里留状态，对象照样没法休眠。绕了一圈，还是单条休眠 WebSocket 最省心。
+
+## 写扇出，以及为什么把群聊卡在 20 人
+
+消息落进 `ChatDO` 之后，群里每个成员的 `UserDO` 都得知道，要改会话行、推给在线设备，离线设备还得补一条 Web Push。做消息分发老规矩就两条路，写扇出提前把事件抄给每个成员，读扇出等成员自己来拉。
+
+要是做几千人的大频道，肯定得走读扇出。我其实画过一套分级方案，打算给大群做带租约的订阅。画到一半我停下来想了想，干脆做了个产品取舍，**频道先不做，群人数上限直接卡死在 20 人**。
+
+这一刀下去，一下就清静了。写扇出有了铁打的上界，实时推送、离线补齐和未读统计共用同一套路径，代码少了一大截。
+
+具体每一步花多少额度，我直接写进了自动化测试，拿 `sql.exec().rowsWritten` 做断言。谁要是改代码悄悄多写了一行，测试当场飘红。
+
+| 操作 | DO 请求数 | DO 写入行数 |
+| --- | --- | --- |
+| 发送一条私聊消息 | ≈ 2.05 | 4 |
+| 发送一条 N 人群聊消息（N ≤ 20） | ≈ N + 0.05 | N + 2 |
+| 私聊标记已读 | ≈ 2.05 | 3 |
+| 群聊标记已读 | ≈ 0.05 | 1 |
+| 正在输入状态 | ≈ 1.05 + 正在查看人数 | 0 |
+
+发一条私聊一共写 4 行，`ChatDO` 里占 2 行，分别是消息本身和它的 `pts` 索引项，收发双方的会话行各占 1 行。最坏情况发一次满员大群，也就是 20 次请求和 22 行写入。
+
+扇出过程绝不拖着发送方等。事件先按用户排进内存队列合并，放到 `waitUntil` 里通过一个并发度为 6 的池子发出去，正好卡在单次调用最多 6 条并发连接的限制以内。重试表只在投递真失败的时候才写，正常路径一分钱不多花。
+
+```typescript
+// server/src/chat-do.ts（节选）
+private async flush() {
+  while (this.pending.size > 0) {
+    const batch = [...this.pending]
+    this.pending.clear()
+    await pool(batch, FANOUT_CONCURRENCY, async ([userId, events]) => {
+      try {
+        await this.env.USER.getByName(userId).onChatEvents(this.chatId!, userId, events, this.snapshot)
+      } catch (e) {
+        // 只有投递失败才会写重试表，随后交给 Alarm 重试
+        await this.enqueueRetry(userId, events)
+      }
+    })
+  }
+}
+```
+
+说到这儿，有个坑我得单独提一下，它是上线后翻生产日志才撞见的。
+
+Cloudflare 运行时会限制子请求的嵌套深度，超了就报 `Subrequest depth limit exceeded`。有两个 `UserDO` 隔着一个 `ChatDO` 来回弹了一阵事件之后，其中一个对象在处理 WebSocket 消息时，连带着调 D1 和 R2 的请求全被拒了。偏偏从 Alarm 里发出去的调用一点事没有。所以扇出失败统一交给 Alarm 重试，如果 `UserDO` 在响应客户端时撞上这个错，就先把请求留在内存里，马上排一个立刻执行的 Alarm，在 Alarm 里把活干完再回客户端。这套嵌套深度到底怎么继承，官方文档里没写，全是我啃日志推出来的。
+
+## 在 10 ms CPU 里挤出登录鉴权
+
+Web Chat 自己不管密码，也没有注册表单。身份全靠外部 OpenID Connect 提供方，用 better-auth 的 Generic OAuth 插件接进来，D1 只存同步下来的用户、会话和关联账号。这样最吃 CPU 的密码哈希就彻底挪出了只有 10 ms CPU 的 Worker。
+
+即便如此，better-auth 在免费套餐里还是有点重。我拿 `wrangler tail` 实测过免费方案上的热实例，`/ws` 建连升级时走 `auth.api.getSession` 要吃掉 31 到 51 ms 的 CPU。平台虽然偶尔放过了，可重连是整个应用最热的路径，指望平台网开一面迟早翻车。
+
+后来我改了策略，Worker 进来先直接校验 better-auth 的紧凑型 cookie 缓存。只跑一次 HMAC，不初始化 better-auth，也不查 D1。这一改，升级建连的 CPU 开销直接掉到了 5 到 11 ms。只有等五分钟缓存过期了，才回退去走正常的会话查询。
+
+另外两处改动顺手把 D1 也按安静了。会话每天最多续期一次，一个活跃登录一天撑死产生一行 D1 写入。设备管理也绕开了 better-auth，踢掉一台设备时，直接让 `UserDO` 删掉 D1 里对应的会话行，同时掐断那台设备的连接。被踢掉的设备手里还捏着最多五分钟有效的 cookie 缓存，所以 `UserDO` 顺手记一笔已移除设备的名单，五分钟内要是还敢重连，当场关掉。
+
+## 一天下来到底花多少
+
+把前面每一笔单价乘起来，免费方案能养活多大的小圈子就有数了。按 100 个日活算，每人每天发 30 条私聊，加上 5 个满员 20 人群、每个群每天聊 200 条，再算上已读回执、正在输入、重连和在线状态续期，账单长这样。
+
+| 项目 | DO 请求数 | DO 写入行数 |
+| --- | --- | --- |
+| 3,000 条私聊消息 | 6,150 | 12,000 |
+| 1,000 条群聊消息 | 20,050 | 22,000 |
+| 约 1,300 次已读回执 | 2,700 | 3,900 |
+| 约 4,000 次正在输入 | 约 6,000 | 0 |
+| 约 1,000 次连接建立 | 1,000 | 约 1,000 |
+| 约 3,600 次在线状态续期 | 约 11,000 | 0 |
+| **合计** | **约 47,000 / 100,000** | **约 39,000 / 100,000** |
+
+也就是说，免费方案稳稳托住 **100 到 200 日活** 的小社区没什么问题。真涨到顶，最先撞墙的会是群聊扇出，好在 20 人上限把天花板按死了。往后实在不够用，第一步可以调长已读、输入状态和在线续期的节流间隔，再往后就花 5 美元一个月开 Workers Paid，写入额度直接蹦到每月五千万行，架构一行代码都不用动。
+
+## 把能搬去本地的活，全塞进浏览器
+
+服务端负责把成本兜住，客户端负责让打开和切换快得像本地软件，顺手还能替服务端卸掉一大块负担。
+
+浏览器里跑着编译成 WASM 的 **SQLite**，数据用 `opfs-sahpool` VFS 存在 OPFS 里，归一个独立 Web Worker 管。界面层只读本地数据库，网络层唯一的任务就是把服务端数据同步进本地库。点开应用、切聊天窗口从来不用等网络，同步过的消息断网也能照看。
+
+一个浏览器开好几个标签页怎么办？我用 Web Lock 选出一个主标签页。所有标签页一起抢同一把锁，抢到的那一个启动同步 Worker，独占本地库和那条 WebSocket，其余标签页通过 `BroadcastChannel` 跟它说话。主标签页一关，锁自动递给下一个标签页接班。不管用户开了多少个窗口，同一个源永远只有一条长连接。
+
+你可能会好奇，干嘛不用 SharedWorker 呢？因为 SQLite 高速 VFS 依赖的 OPFS 同步访问句柄，目前只在 Dedicated Worker 里能用，SharedWorker 拿不到。
+
+界面更新也没上重型状态管理库。同步 Worker 每次事务提交完，广播一下动了哪些主题，比如 `dialogs` 或者 `chat:{id}`。前端写了个大约一百行的 `useLiveQuery` Hook，套在 `useSyncExternalStore` 上，只重跑关心对应主题的查询。发消息先写本地发件箱、界面立刻乐观渲染，每条消息带着一个 `random_id`，`ChatDO` 靠它去重，就算切主标签页或者重试重放也不会发重。
+
+搬到本地后最赚的一笔，是 **全文搜索**。
+
+如果在服务端做搜索，SQLite 的 FTS 影子表会让每条消息的写入行数翻倍，偏偏写入行数是我最舍不得花的额度。搬到浏览器里就不心疼了，直接开 SQLite 的 FTS5 `trigram` 分词器，连中文子串搜索都一并解决，服务端压根不做全文搜索。
+
+当然天下没有白来的便宜，服务端省下来的复杂度全转移到客户端了，同步状态机、序列号跳号时的空洞检测、主标签页交接，还有浏览器突然把运行中 Worker 底下的 OPFS 清掉之后怎么恢复，这些都得自己写稳。
+
+## 不花钱买媒体服务器，文件怎么办
+
+图片、视频、语音这些大块头，Worker 从头到尾不碰一个字节，也没接任何第三方图片处理服务。
+
+压缩和转码全扔给浏览器自己干。图片用 `OffscreenCanvas` 缩放，编成 WebP，Safari 上回退成 JPEG。视频在 Web Worker 里拿 WebCodecs 转成 H.264 加 AAC 的 MP4，本来就达标的直接重新封装。语音录成 Opus，时长和波形图也在本地算好。消息里顺手内联一个大约 25 字节的 ThumbHash，原图还没开始下，模糊占位图就已经贴上去了。
+
+上传直接走预签名 PUT 进 R2，分片上传也一样，Worker 只干签链接这一件事。下载走 R2 的自定义域名，对象键全是 128 位随机值且永不修改，CDN 直接按 `immutable` 缓存。看图看视频不消耗任何 Worker 请求，命中缓存连 R2 操作数都不算。这套访问模型走的是能力 URL，谁拿到链接谁就能读，需要保密的文件放进私密聊天里走加密通道就行。
+
+用预签名直传会留一个尾巴，万一用户把文件传上去了，最后又把输入框关了没发消息呢？签名请求根本没经过 Durable Object，谁都不知道哪些文件成了孤儿。如果在 `UserDO` 里记一本上传账本，每批上传得白花大约两行写入。要是写个标记清除的 Workflow，又得把全站聊天扫一遍，漏扫一个还会误删正常图片。
+
+最后我想了个土办法，居然特别好用。所有刚上传的文件先落在 `p/{user_id}/...` 这个待定前缀下。等消息发出去时，`UserDO` 把对象复制到 `m/` 下的同名路径，再交给 `ChatDO`。R2 配一条生命周期规则，`p/` 底下的东西七天后自动清掉。多出来的一次复制只花一个 R2 Class A 操作，这项免费额度宽裕得很，而我最金贵的 DO 写入行数，一行没花。
+
+## 音视频通话怎么省出 1,000 GB
+
+通话接的是 Cloudflare Realtime，SFU 和 TURN 共用每月 1,000 GB 的免费出站流量。为了把这 1,000 GB 花在刀刃上，我硬是把一对一和群聊拆成了两条完全不同的媒体路径。
+
+一对一通话能直连就直连。信令直接搭在已经连着的 WebSocket 上，穿过双方的 `UserDO` 互传。ICE 用 Cloudflare 的 STUN 和 TURN，短期 TURN 凭证由 Worker 签发。只要两端能打通 P2P，媒体流压根不经过 Cloudflare，聊通宵也不花一兆流量。
+
+不过陌生人除外。如果对方不在我的联系人列表里，我这边会强制设为 `iceTransportPolicy: 'relay'`，宁可绕一下中继，也不能把自己的网络地址漏出去。
+
+群聊通话走 Realtime SFU。二十个人要是跑全网状 P2P，每个人得往上推十九路流，家用宽带直接趴窝。房间里谁在场、发了哪几路轨道，全存在群的 `ChatDO` 里。视频开了联播，九宫格小窗只拉低码率层，只有点开放大或者看屏幕共享时才切高码率。
+
+心里可以大概估一下消耗。一对一视频单向大概 1.5 Mbps，全程走中继的话一小时约 1.35 GB，纯语音一小时只有 36 MB。五人视频群聊全开摄像头看九宫格，一小时大约吃掉 4.5 GB。
+
+## 用 MLS 做多设备端到端加密
+
+私密聊天是一对一的端到端加密会话，跟 Telegram 不同的是，它能同时在你的多台设备上用。底层走的是 MLS 协议，也就是 RFC 9420，库选的 `ts-mls`，每台设备作为 MLS 群组里的一个叶子节点。
+
+新设备进群由老设备拉。每台设备提前在自己的 `UserDO` 里放几份一次性 KeyPackage，一旦新设备冒头，第一台在线的老设备就替它提交一个 Add 操作。新设备只能解开加入之后的消息。
+
+不过 MLS 在这里只管成员变更和密钥演进，不管单条消息的加解密。每个纪元里，设备从 MLS exporter 派生出一把密钥，消息、编辑和表情回应都拿 AES-GCM 加密，再用发送设备的叶子密钥签名。因为同一份密文可以反复解开，编辑、表情回应、翻页和增量同步跟普通聊天长得一模一样。
+
+服务端存密文的方式也跟普通消息没区别，老老实实放进私密聊天的 `ChatDO`，照样走 `seq`、`chat_pts` 和增量同步。我没做那种「所有设备确认收到就删密文」的机制，那样每条消息写入直接翻倍，还得给每台设备维护游标，其实也没多出多少安全性，毕竟 MLS 自己就会把用过的旧密钥删掉。
+
+全部 MLS 运算都塞在客户端的同步 Worker 里，服务端只负责存、排序和校验设备列表对应的元数据，正好也能稳稳卡在 Worker 的 10 ms CPU 里。既然设备列表是从服务端拿的，怎么防服务端偷偷塞一台假设备进来？每台设备的公钥会一起算出一个 60 位安全码，只要有新设备加入，安全码就会变，聊天里也会弹一条系统提示。
+
+这里有两件实话得摊开讲。`ts-mls` 目前没有经过正式的安全审计，而且在同一个纪元内部，做不到逐条消息前向保密。明文只存在设备本地，哪台设备要是把本地数据清空了，历史记录找不回来，只能当成一台新设备重新加进群。
+
+## 为了塞进免费方案，我放弃了什么
+
+选型做多了你就发现，免费架构有一半功夫花在决定「什么坚决不做」上。
+
+我砍掉了大频道，把群聊死死卡在 20 人，换来写扇出的严格上界。浏览器只管最新常青版，OPFS、WebCodecs 和 Document Picture-in-Picture 直接裸用，一个兼容回退都没写。
+
+数据库迁移从 1.0 起只往前滚。服务端和客户端的 schema 只加新版本不回退，碰到不兼容的协议变更，老客户端直接刷新重来。媒体链接走能力 URL，谁拿到链接就能看。普通聊天信任 Cloudflare，群聊通话也信任 Cloudflare，毕竟媒体流在 SFU 那一层会解开，真有隐私顾虑的内容就去私密聊天里发。
+
+还有一件小遗憾，截至 2026 年 10 月，Cloudflare 免费方案还没有覆盖 Durable Objects 的自动额度告警，`rows_written` 和 `requests` 这两个数，我现在还得自己隔三岔五去后台盯着看。
+
+## 试一试，或者自己部署一套
+
+线上实例搭在 [chat.vuiki.com](https://chat.vuiki.com)，全部代码开源在 [Jazee6/web-chat](https://github.com/Jazee6/web-chat)。
+
+仓库里放了 **Deploy to Cloudflare** 一键按钮，点一下就会把代码复制到你的 GitHub 或 GitLab，自动建好 D1 数据库、R2 存储桶和 Durable Objects，跑完迁移直接上线。唯一需要你自备的是一个用来登录的 OpenID Connect 提供方，我自己接的是同样跑在 Workers 和 D1 上的 [Easy Auth](/posts/easy-auth)。
+
+---
+
+# 零服务器费用跑一套 OAuth 2.1 认证中心，Easy Auth 在 Cloudflare Workers 和 D1 上的踩坑实录
+
+> 花两个月把完整的 OAuth 2.1 与 OIDC 身份提供方搬上 Cloudflare Workers、D1 和 TanStack Start，拆解显式账号绑定、双层会话缓存、Passkey 域名锁死以及异步发信踩过的坑。
+
+- **URL**: https://vuiki.com/posts/easy-auth/
+- **Author**: Jazee
+- **Published**: 2026-09-06
+- **Updated**: 2026-11-24
+- **Tags**: Cloudflare, OAuth, Better Auth, TanStack, Security
+- **Language**: zh-CN
+
+---
+
+手头只要攒出三四个独立项目，单点登录这事迟早找上门。
+
+一圈挑下来，主流开源方案比如 Keycloak、Zitadel、Ory Hydra，个个都得配一台常驻虚拟机，跑着 Java 或 Postgres。哪怕一个月只有两百次登录，CPU 和内存照样二十四小时烧着钱。去看商业 SaaS 吧，一旦你想跨应用签发 OAuth 令牌，账单立马蹦到几百美元一个月的企业版。
+
+我不太服气，花了两个月，把一套完整的授权服务器硬生生搬上了 Cloudflare Workers 和 D1。没有常驻容器，没有 Redis，全跑在 Cloudflare 边缘网络上，每个月服务器账单正好是零。
+
+不过真动起手来才发现，把一堆密码学签名、WebAuthn 认证流程和严格会话控制塞进无状态边缘运行时里，脚底下的坑比预想多得多。线上演示跑在 [account.vuiki.com](https://account.vuiki.com)，源码在 [Easy Auth](https://github.com/Jazee6/easy-auth)，下面结合真实代码聊聊我踩过的坑和做过的取舍。
+
+## 为什么框架自带的登录库不够用
+
+很多前端碰到认证需求，第一反应都是装个 NextAuth，现在叫 Auth.js，或者类似的框架登录库。
+
+如果手里只有一个网站，拿 session cookie 记一下登录状态完全够使。可一旦业务长出三个以上独立域名，或者冒出手机端和桌面客户端，这套玩法马上就散架了。你总不能把用户密码库和数据库连接串，挨个发给每一个小项目。
+
+这时候需要一块独立的身份信任域。核心系统自己攥着用户管理、TOTP 两步验证和 Passkey 凭证，外面的项目只当受信任的 OAuth 客户端，老老实实走标准的 OAuth 2.1 授权码加 PKCE 流程，换取访问令牌和 ID 令牌。
+
+应用内的会话库，和独立的授权服务器，干的本来就是两码事。现有的自托管方案都挺成熟，就是全围着常驻机器设计的，冷启动慢、吃内存，养一台机器就为了几百次登录实在划不来。我就想试试，无服务器边缘网络到底能不能扛住这一套。
+
+## 架构怎么搭，冷启动怎么压到 40 ms
+
+Easy Auth 跑在 Cloudflare Workers 上，唯一的持久化存储是 Cloudflare D1，底层是分布式 SQLite。
+
+前后端一体用了 TanStack Start。我直接放弃了把 Next.js 打包适配到 Workers 的路子，因为 TanStack Start 原生对着 Web Request 和 Response 标准写，不用背一层厚重的 Node.js 兼容垫片，边缘节点的冷启动因此稳稳压在 35 到 45 ms。
+
+```mermaid
+flowchart TD
+    subgraph Browser ["用户浏览器"]
+        ClientUI["前端界面<br/>Passkey、密码加 TOTP、OAuth 授权确认、管理后台"]
+    end
+
+    subgraph Edge ["Cloudflare 边缘网络 (Workers)"]
+        direction TB
+        SSR["TanStack Start (SSR 与 API 路由)"]
+
+        subgraph AuthCore ["Better Auth 核心与安全插件"]
+            direction TB
+            OIDC["OAuth 2.1 Provider (PKCE 与 OIDC)"]
+            PasskeyMod["Passkey (WebAuthn)"]
+            TwoFactorMod["两步验证 (TOTP 与恢复码)"]
+            AdminGuard["安全审计与策略守卫"]
+        end
+
+        Drizzle["Drizzle ORM"]
+        SSR --> AuthCore
+        AuthCore --> Drizzle
+    end
+
+    subgraph Storage ["Cloudflare D1 边缘数据库"]
+        D1Tables["用户与凭证、授权与客户端<br/>会话与限流、安全活动审计"]
+    end
+
+    subgraph Apps ["受信任的外部应用 (OAuth 客户端)"]
+        ExternalApp["Web 应用、单页应用、原生移动端"]
+    end
+
+    ClientUI <-->|HTTPS 交互与认证| SSR
+    Drizzle <-->|强一致 SQL 查询| D1Tables
+    ExternalApp <-->|OAuth 2.1 与 OIDC 授权码换令牌| SSR
+```
+
+为了让冷启动一直这么快，表结构迁移绝不能放到 Worker 启动时动态跑。我平时都在本地拿 `drizzle-kit` 生成好 SQL 迁移文件，发版前由 CI 或者本地 Wrangler 提前打进 D1，Worker 运行时只管干常规的查询和业务写入。
+
+```bash
+bun run auth:generate
+bun run db:generate
+bun run db:migrate:local
+```
+
+认证核心交给 Better Auth，我写了个工厂函数，把核心功能和挑出来的几个插件组装在一起，代码节选长这样。
+
+```typescript
+// src/lib/auth-factory.ts
+import { betterAuth } from "better-auth";
+import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { admin, jwt, twoFactor } from "better-auth/plugins";
+import { oauthProvider } from "@better-auth/oauth-provider";
+import { passkey } from "@better-auth/passkey";
+import { drizzle } from "drizzle-orm/d1";
+import * as schema from "../db/schema";
+import { derivePasskeyRpConfig } from "./passkey-policy";
+import { hasAdministratorRole } from "./oauth-policy";
+
+export function createEasyAuth({ environment }: EasyAuthFactoryOptions) {
+  const database = drizzle(environment.DB, { schema });
+  const rpConfig = derivePasskeyRpConfig(environment.BETTER_AUTH_URL);
+
+  return betterAuth({
+    appName: "Easy Auth",
+    baseURL: environment.BETTER_AUTH_URL,
+    secret: environment.BETTER_AUTH_SECRET,
+    database: drizzleAdapter(database, {
+      provider: "sqlite",
+      schema,
+    }),
+    session: {
+      cookieCache: {
+        enabled: true,
+        maxAge: 5 * 60,
+        strategy: "compact",
+      },
+    },
+    plugins: [
+      admin({ defaultRole: "user", adminRoles: ["admin"] }),
+      jwt(),
+      twoFactor({
+        issuer: "Easy Auth",
+        allowPasswordless: false,
+        backupCodeOptions: { storeBackupCodes: "encrypted" },
+      }),
+      oauthProvider({
+        loginPage: "/login",
+        consentPage: "/consent",
+        scopes: ["openid", "profile", "email", "offline_access"],
+        grantTypes: ["authorization_code", "refresh_token"],
+        allowDynamicClientRegistration: false,
+        clientRegistrationRequirePKCE: true,
+        refreshTokenReuseInterval: 0,
+        storeClientSecret: "hashed",
+        prefix: {
+          clientSecret: "ea_cs_",
+          opaqueAccessToken: "ea_at_",
+          refreshToken: "ea_rt_",
+        },
+        clientPrivileges: ({ user }) => hasAdministratorRole(user?.role),
+      }),
+      passkey({
+        rpID: rpConfig.rpID,
+        origin: rpConfig.origin,
+        rpName: rpConfig.rpName,
+        authenticatorSelection: { userVerification: "required" },
+      }),
+    ],
+  });
+}
+```
+
+按默认配置装完，基本流程确实能跑起来。可一旦推到公网上接真实流量，好几个默认行为都会把安全边界撕开一条口子。下面挑几个上线前我下狠手改掉的地方细讲讲。
+
+## 为什么自动按邮箱合并账号是个后门
+
+不少认证库都有个默认替你省事的功能，用户拿 GitHub 登录，只要 GitHub 返回的已验证邮箱跟库里某个老账号对得上，系统就自动把两个账号合在一起，顺手把人放进去了。
+
+用起来确实少点一下，可安全隐患大得吓人。
+
+各家外部身份提供方对邮箱校验的松紧程度天差地别。有的平台改主邮箱根本不用二次确认，有的老系统里藏着校验逻辑漏洞。只要你的系统敢凭外部传回来的一串同名邮箱就自动合号，攻击者在外部服务抢注或篡改同一个邮箱，就能悄无声息把合法用户的账号接管掉。
+
+我在架构决策记录 ADR-0001 里，把隐式绑定直接一刀切死了。
+
+```typescript
+// src/lib/auth-policy.ts
+export const externalIdentityAuthPolicy = {
+  requireEmailVerification: true, // 外部身份必须带已验证邮箱
+  disableImplicitLinking: true,   // 绝不因为邮箱相同就自动合号
+  allowDifferentEmails: true,     // 已登录账号可以主动绑定不同邮箱的外部身份
+  updateUserInfoOnLink: false,
+  allowUnlinkingAll: false,       // 账号必须至少留一种可用的登录方式
+  // ...
+} as const;
+```
+
+现在规则特别直白。外部身份带的邮箱在库里还没人用，开放注册就直接建新号。要是这个邮箱已经归某个老账号所有，而且从来没绑过这个外部身份，登录直接拒绝，请老老实实用原有密码或者 Passkey 先登进去，再去账号面板里自己点一下关联身份。
+
+到了 1.0.1 版本，我顺手把跨邮箱绑定也加上了。
+
+很多开发者 GitHub 挂着私人邮箱，进某个系统用的却是工作邮箱。只要你在已经登录的会话里主动发起绑定，两边邮箱不一样也能绑上去。外部身份的邮箱依然必须经过验证，绑定完也不会改掉原本的登录邮箱。因为发起操作的人已经自证了身份，这里不存在越权风险。
+
+## 五分钟 Cookie 缓存提速，敏感操作必须直查 D1
+
+说完绑定，再聊聊边缘架构里的性能与安全拉扯。
+
+在 Workers 里，每次查 D1 都会给请求多垫一段网络延迟。Better Auth 自带一个五分钟的 Cookie 缓存，把关键会话字段签进客户端 Cookie 里，五分钟之内服务端路由和页面渲染直接读 Cookie，根本不用跑一趟 D1。
+
+切页面、跳路由的时候丝滑得像本地应用。
+
+可这玩意同时埋了颗雷。试想有个恶意账号正在搞破坏，管理员在后台点了封禁账号或者吊销全部会话。如果全走 Cookie 缓存，这个已经被封掉的人，在接下来整整 300 秒里手里还捏着有效会话，照样能接着调接口。
+
+对于一个身份认证中心来说，放任被封禁的账号满大街再跑五分钟，绝对不能接受。
+
+我的解法是 ADR-0005 里的双层会话策略。
+
+```mermaid
+flowchart TD
+    Req["客户端 HTTP 请求"] --> CheckType{"请求类型"}
+
+    CheckType -->|页面跳转与路由外壳| CachedPath["读取 5 分钟 Cookie 缓存"]
+    CachedPath --> Render["立刻渲染页面外壳<br/>(不查 D1)"]
+
+    CheckType -->|敏感数据、API 写操作、OAuth 授权| AuthPath["getAuthoritativeSession<br/>(强制 disableCookieCache 为 true)"]
+    AuthPath --> QueryD1["直查权威存储 Cloudflare D1"]
+    QueryD1 --> CheckBan{"检查账号状态"}
+    CheckBan -->|未封禁且会话有效| Allow["放行操作并签发授权"]
+    CheckBan -->|已封禁或会话失效| Reject["当场拦截返回 403 Forbidden"]
+```
+
+凡是真要验权的地方，一律不用普通读取，统一换上 `getAuthoritativeSession`。
+
+```typescript
+// src/lib/authoritative-session.ts
+import type { createEasyAuth } from "./auth-factory";
+
+type SessionAuthApi = Pick<ReturnType<typeof createEasyAuth>["api"], "getSession">;
+
+export function getAuthoritativeSession(authApi: SessionAuthApi, headers: Headers) {
+  // 必须显式传 disableCookieCache 为 true，绕过缓存直查 D1
+  return authApi.getSession({
+    headers,
+    query: { disableCookieCache: true },
+  });
+}
+```
+
+现在界线划得很死。页面外壳可以吃缓存，保证逛起来够快，可只要你手指点下授权给新应用或者修改安全设置，后端立刻去 D1 查你有没有被封。被封的人顶多还能瞥一眼静态面板的壳子，任何带副作用的操作都干不成。
+
+## 别信 Host 请求头，Passkey 域名必须静态锁死
+
+接着看 Passkey 这块。
+
+WebAuthn 凭证和密码学域名是绑死的，浏览器每次弹窗让你按指纹或扫脸，认证器都会死抠依赖方标识 RP ID 和 Origin 对不对得上。
+
+网上不少开源示例图省事，直接从请求头里拿 Host。
+
+```typescript
+// 危险写法，千万别拿请求头算 RP ID
+const host = request.headers.get("host");
+const rpID = host ? host.split(":")[0] : "localhost";
+```
+
+只要前面挂着反向代理、多源 CDN 或者预览环境，这种写法分分钟出大乱子。攻击者伪造一个 Host 头发起认证流程，或者不同环境的域名串了台，凭证就可能跨环境混用。
+
+ADR-0006 里我定了个硬规矩，RP ID 和 Origin 必须从服务端环境变量 `BETTER_AUTH_URL` 静态算出来，运行时绝不碰任何 HTTP 请求头。
+
+```typescript
+// src/lib/passkey-policy.ts
+export function derivePasskeyRpConfig(betterAuthUrl?: string): PasskeyRpConfig {
+  if (!betterAuthUrl) {
+    return {
+      rpID: "localhost",
+      origin: "http://localhost:3000",
+      rpName: "Easy Auth",
+    };
+  }
+
+  const url = new URL(betterAuthUrl);
+  if (url.protocol !== "http:" && url.protocol !== "https:") {
+    throw new Error(`Invalid BETTER_AUTH_URL protocol: "${betterAuthUrl}"`);
+  }
+
+  return {
+    rpID: url.hostname,
+    origin: url.origin,
+    rpName: "Easy Auth",
+  };
+}
+```
+
+这么一锁，三个环境的边界铁板一块，本地开发是 `localhost`，预发走预发域名，生产钉死在 `account.vuiki.com`，谁也别想跨环境造假凭证。
+
+代价我也提前说透，**要是哪天 Easy Auth 换了新根域名，老域名下注册过的所有 Passkey 在客户端都会全部失效**。用户得靠本地密码或者 GitHub 登进去，在新域名底下重新录一遍指纹。这个限制我直接写进文档摊开讲，跟堵死凭证伪造比起来，这点迁移成本值得认。
+
+## 给 Admin 插件动刀，只留封禁和踢人
+
+Better Auth 的 Admin 插件功能特别全，一口气提供了十几个接口，改用户资料、重设密码、扮演别人登录、改角色权限全都有。
+
+放在多人协作的生产后台里，把这套接口原封不动放出去，等于满地撒横向提权的后门。哪个管理员要是想搞事，调一下 `/admin/set-role` 就能给自己加权，调一下 `/admin/impersonate-user` 就能钻进别人账号里晃悠。
+
+我在中间件层按 ADR-0004 做了默认全拒。
+
+```typescript
+// src/lib/admin-policy.ts
+const directAdminPluginPaths = new Set([
+  "/admin/set-role",
+  "/admin/get-user",
+  "/admin/create-user",
+  "/admin/update-user",
+  "/admin/list-users",
+  "/admin/list-user-sessions",
+  "/admin/unban-user",
+  "/admin/ban-user",
+  "/admin/impersonate-user",
+  "/admin/stop-impersonating",
+  "/admin/revoke-user-session",
+  "/admin/revoke-user-sessions",
+  "/admin/remove-user",
+  "/admin/set-user-password",
+  "/admin/has-permission",
+]);
+
+// 生产环境里，管理员只拿到四个核心处置动作
+export function isAllowedDirectAdminPluginPath(path: string | undefined): boolean {
+  return (
+    path === "/admin/ban-user" ||
+    path === "/admin/unban-user" ||
+    path === "/admin/revoke-user-session" ||
+    path === "/admin/revoke-user-sessions"
+  );
+}
+```
+
+名单以外的 Admin 接口，请求刚进中间件就被 403 Forbidden 拍回去了。
+
+账号也分了普通用户和管理员两层。管理员能封禁普通账号、踢掉他们的登录设备，可目标一旦也是管理员，接口直接拒掉。想动管理员账号，只能由手里有 D1 底层权限的运维亲自出手。后台页面里展示的用户列表全靠手写 Drizzle 字段投影来查，会话令牌和敏感哈希压根不会序列化发给前端。
+
+## 丢了 2FA 怎么办，为什么不用邮件重置而用 D1 Time Travel
+
+聊到两步验证，市面上很多产品的做法挺讽刺的。
+
+系统先苦口婆心让你开了 TOTP，还让你抄了一堆恢复码。结果你到了登录页点一下「验证器丢了」，页面立马热情弹个按钮，问要不要往注册邮箱发一封 2FA 重置链接。
+
+这一下就把两步验证的根给刨了。如果第一因素也就是邮箱，能单方面把第二因素关掉，那在安全模型里你的第二因素跟没装一样。谁撬开了你的邮箱，点一下就能把 TOTP 卸掉。
+
+Easy Auth 前端故意不做任何自助重置 2FA 的入口。如果有人手机上的验证器丢了，恢复码也全弄丢了，唯一的路就是走**离线人工运维恢复**。
+
+我专门写了套交互式终端脚本 `scripts/recover-two-factor.sh` 来干这事。
+
+```bash
+# 对生产库执行 2FA 恢复向导
+scripts/recover-two-factor.sh --remote
+```
+
+运维人员得先通过线下渠道核实本人身份，再跑这套向导。
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor Ops as 运维人员
+    actor User as 申请用户
+    participant Wizard as 恢复向导 (CLI)
+    participant CF as Cloudflare API
+    participant D1 as Cloudflare D1
+
+    User->>Ops: 通过线下渠道申请恢复并完成身份核验
+    Ops->>Wizard: 启动 scripts/recover-two-factor.sh --remote
+    Wizard->>CF: 调用 API 记录当前 D1 Time Travel 书签
+    CF-->>Wizard: 返回可回滚书签
+    Wizard->>D1: 按邮箱查出不可变用户 ID 与凭证数量
+    D1-->>Wizard: 返回待影响记录预览
+    Wizard->>Ops: 要求核对完整用户 ID 并输入确认短语
+    Ops->>Wizard: 核对无误后确认执行
+    Wizard->>D1: 执行受控 SQL，清除 TOTP、信任设备并吊销所有会话与令牌
+    Wizard->>D1: 复查该账号敏感记录数已归零
+    Wizard->>Ops: 报告完成并打印一键 Time Travel 回滚命令
+    Ops->>User: 通知用户重新登录并绑定新的 TOTP
+```
+
+这里借了个特别顺手的特性，Cloudflare D1 自带的 **Time Travel**。动刀子改数据之前，脚本会先打一个当前数据库状态的书签。万一运维手抖输错了邮箱，或者事后发现申请人身份存疑，照着脚本吐出来的命令几秒就能把数据库原样退回那一刻。
+
+恢复跑完以后，这个账号在 Easy Auth 里的全部会话、存下来的 OAuth 刷新令牌和不透明访问令牌都会一并作废，下次登录必须重绑一套新的 TOTP 密钥。当然也有管不到的边界，已经发给外部应用的 ID 令牌，还有外部应用自己建的本地会话，认证中心收不回来，只能等它们按各自的有效期自然过期。
+
+## Workers 运行时的一个暗坑，发邮件为什么不能直接去掉 await
+
+注册验证码和密码重置邮件都走 Resend 的 HTTP API。
+
+第一版我直接 `await` 了发信接口，结果一个普普通通的注册请求，耗时直接从 30 ms 飙到了 650 ms，绝大部分时间全耗在跨机房的网络握手上。
+
+当时我自作聪明想了个快招，把 `await` 删掉，让邮件在后台自己慢慢发，接口先给前端回个 200。
+
+```typescript
+// 严重错误，在 Cloudflare Worker 里千万别这么写
+resend.emails.send({ ... }); // 去掉 await，指望它在后台悄悄发完
+return Response.json({ success: true });
+```
+
+本地跑 Vite 开发环境一切正常，一封没丢。
+
+结果一推到 Cloudflare Workers 线上，验证码邮件开始大面积人间蒸发。查下来才明白，Workers 跑在 V8 isolate 的事件循环模型上，只要当前请求的 Response 一返回，运行时看没有登记在案的待办任务，扭头就把这个实例挂起甚至销毁了。那个没挂钩的 Promise 当场被砍死。
+
+正确解法是用 Workers 专门给的 `waitUntil`。我把它接进了 Better Auth 的 `advanced.backgroundTasks` 钩子里，库里发起的所有后台任务都统一走这儿。
+
+```typescript
+// src/lib/email-service.ts
+export function scheduleBackgroundTask(
+  task: Promise<unknown>,
+  waitUntil: (task: Promise<unknown>) => void,
+  onError: (error: unknown) => void = (error) =>
+    console.error("Background email delivery failed", error),
+): void {
+  // 告诉 Workers 运行时，这项任务不阻塞响应，但在它跑完前别把上下文冻住
+  waitUntil(task.catch(onError));
+}
+```
+
+换上 `waitUntil` 之后，浏览器 25 ms 内就能拿到注册响应，邮件的 HTTP 握手在后台安安稳稳跑完，速度保住了，验证码邮件也一封没漏。
+
+## 外部应用怎么接进来
+
+认证中心跑稳了，外面的项目接起来其实挺轻巧。Easy Auth 暴露了标准的 OIDC 发现端点 `/.well-known/openid-configuration`。
+
+就拿我自己开源的另一个项目 [Web Chat](https://github.com/Jazee6/web-chat) 来说，客户端用 Better Auth 的 `genericOAuth` 插件，十几行配置就接完了标准的 OIDC 登录。
+
+```typescript
+// 外部应用客户端配置示例（Web Chat）
+import { betterAuth } from "better-auth";
+import { genericOAuth } from "better-auth/plugins/generic-oauth";
+
+export const auth = betterAuth({
+  // ...
+  plugins: [
+    genericOAuth({
+      config: [
+        {
+          providerId: "idp",
+          // 例如 https://account.vuiki.com/api/auth/.well-known/openid-configuration
+          discoveryUrl: env.OAUTH_DISCOVERY_URL,
+          clientId: env.OAUTH_CLIENT_ID,
+          clientSecret: env.OAUTH_CLIENT_SECRET,
+          authentication: "basic", // 客户端注册时采用 client_secret_basic
+          pkce: true, // 用 PKCE 防止授权码被截获
+          requireIdTokenVerification: true,
+          scopes: ["openid", "profile", "email"],
+          overrideUserInfo: true,
+        },
+      ],
+    }),
+  ],
+});
+```
+
+如果外部应用走的是 [无状态会话管理](https://www.better-auth.com/docs/concepts/session-management#stateless-session-management)，甚至连自己的会话表都不用建。在创建用户的钩子里，直接把本地用户 ID 钉成 Easy Auth 签出来的 `sub` 就行。
+
+```typescript
+// 在无状态外部应用中对齐全局用户 ID
+export const authConfig: BetterAuthOptions = {
+  databaseHooks: {
+    user: {
+      create: {
+        before: (user) => {
+          return {
+            data: {
+              ...user,
+              id: user.sub, // 对齐 Easy Auth 的不可变主体标识
+            },
+          };
+        },
+      },
+    },
+  },
+};
+```
+
+这样外部应用既保留了 JWT 加 Cookie 的无状态轻便，底下又跟全局身份域严丝合缝对得上号。
+
+## 坦白说，这套方案也有三个妥协
+
+没有哪套架构包治百病，为了够轻、够贴合边缘环境，Easy Auth 有三处明面上的取舍。
+
+先说 **跨应用共享公开的 `sub`（ADR-0002）**。Easy Auth 发给每个 OAuth 客户端的 ID 令牌里，`sub` 字段直接填的就是内部不可变用户 ID。在我自己几个产品之间打通数据确实省事，可理论上不同的外部应用也能拿 `sub` 把同一个人关联起来，目前不支持按客户端隔离的成对匿名标识。
+
+再就是 **客户端归单个管理员名下（ADR-0003）**。每个注册好的 OAuth 客户端都挂在创建它的管理员用户 ID 底下，目前还没做企业级团队协作角色。哪天管理员离职交接，运维得去 D1 里跑一行 SQL，手动改一下 `oauthClient.userId`。
+
+最后绕不开的是 **D1 的写入并发上限**。D1 底层是分布式 SQLite，读得飞快、边缘同步也快，但写操作依然逃不开单写入者规则。要是突然涌进来大批人集中注册，写吞吐肯定干不过分布式 Postgres。不过对中小独立项目来说，离那个天花板还远着呢。
+
+## 源码与试用
+
+不租云服务器、不折腾 Docker 容器，把一套带 OAuth 2.1、Passkey 和 TOTP 的身份认证中心塞进 Cloudflare Workers 和 D1，这条路我已经替大家踩通了。
+
+全部代码开源在 [Jazee6/easy-auth](https://github.com/Jazee6/easy-auth)，线上演示地址是 [account.vuiki.com](https://account.vuiki.com)。如果你也在找一套闲置时不花钱、用户数据又捏在自己手里的轻量身份服务，欢迎直接拿去改着玩，碰到问题也随时来聊。
+
+---
+
+# Meta Quest 2 VR 简评+指南
+
+> Meta Quest 2 VR 简评+指南
+
+- **URL**: https://vuiki.com/posts/meta-quest2/
+- **Author**: Jazee
+- **Published**: 2022-02-15
+- **Updated**: 2026-11-24
+- **Tags**: VR, Hardware, Gaming
+- **Language**: zh-CN
+
+---
+
+## 故事
+
+为什么买Quest 2？去年暑假，我的选择有
+
+* Nintendo Switch
+* PlayStation 4
+* Xbox Series S
+* Pico Neo 3
+* Oculus Quest 2（已更名Meta Quest 2 Facebook:No->Meta:Yes!）
+
+Nintendo Switch？创意不错，能带着走，还能连接TV。不过17年的产品了，说不定快出次世代的机子了（结果出了个OLED版本）。PlayStation
+4？Xbox Series S？挺常见的形态了，没什么新意，估计会吃灰。偶然发现了VR这个玩意还算“成熟”了，对比Pico Neo 3和Oculus Quest
+2后，还是选择了更难折腾的Quest 2。64G版本全新美亚2.1k到手，DHL物流23天。目前统一升级为128G起步。
+
+基本参数：
+
+* 单眼分辨率1832\*1920
+* RGB排列LCD
+* 120Hz
+* 视场角（FOV）约90°
+* 估算像素密度（PPD）21.9
+* 硬瞳距（IPD）58/63/68mm
+* 内置定位6-DoF
+* 503g
+* 高通骁龙XR2
+* 6+64G
+* 3640mAh
+* 802.11 AX
+
+## 开箱
+
+![](https://blog-cdn.vuiki.com/2024/01/c037b566d77093498b26cdd42dfd0567.webp)
+
+就剩这图了
+
+## 外观
+
+![](https://blog-cdn.vuiki.com/2024/01/662f4075c7e940799a48a97e284a9307.webp)
+
+含4颗黑白摄像头
+
+![](https://blog-cdn.vuiki.com/2024/01/8c472ebd2503692415c64ba8f74303f9.webp)
+
+熟悉的ABXY
+
+![](https://blog-cdn.vuiki.com/2024/01/9c1ac5ed564943a358857e00563a7526.webp)
+
+侧边键 模拟抓握
+
+## 体验
+
+### 佩戴
+
+舒适度确实一般，在能接收的范围内，不过可以购买第三方头戴来提升舒适度，100RMB左右。隔壁Neo 3的电池后置就挺不错，平衡了部分重量，不会那么压头。
+
+可以佩戴眼镜游玩，眼镜放不进去的话还能套一个附赠的眼镜支架，TB上也有定制读书的磁吸镜片，同样是100RMB左右。
+
+![](https://blog-cdn.vuiki.com/2024/01/5db0a5a3726b89afcf4023ea8ff8b93f.webp)
+
+鼻子部分的凹槽没有针对国人设计，鼻子不够高还是会轻微漏光。
+
+### 游戏
+
+120Hz的Beat Saber还是很爽的，还有Half-Life: Alyx也让人身临其境。其他的不好说，这两应该是代表。
+
+像一些运动幅度较大的游戏，如过山车/赛车等，会产生类似晕车般的感受，毕竟人眼和身体接收的信息不同，眼睛看到的是你在动，但是身体感受没有动，着实容易头晕。
+
+内置游戏内录 _Spice and Wolf VR_
+
+音质：扬声器虽然小，但音质意外的不错，能感觉到空气在被推动（物理）
+
+![](https://blog-cdn.vuiki.com/2024/01/df8abfa07c427e78f28e9d2d698289f0.webp)
+
+_Unplugged VR_
+
+支持手势识别，即不用手柄也能操控设备，畅玩部分游戏。如上面这款_Unplugged_。
+
+![](https://blog-cdn.vuiki.com/2024/01/2fa3255848fe9b444d060cb65e49d51a.webp)
+
+_Apollo 11 VR_ 对接
+
+![](https://blog-cdn.vuiki.com/2024/01/dbacde0150fc45b33606d2a8dec103a8.webp)
+
+_Takagi san VR_ 互动
+
+### 视频
+
+Skybox VR还不错，支持串流/局域网/本地，看普通视频也带劲（大屏+类似空间音频）。
+
+![](https://blog-cdn.vuiki.com/2024/01/8b567097095baf3089ba6863742413f3.webp)
+
+_Sono Bisque Doll wa Koi o Suru_
+
+![](https://blog-cdn.vuiki.com/2024/01/398670feb286f28636d96e0f010a8dd1.webp)
+
+场景选择
+
+### 槽点
+
+* 刚开始游玩的时候确实很惊艳，但没多久还是发现了视场角(FOV)不太够的问题，当然，如果你足够专注的话，还是不会注意到画面周围的黑边。
+* 分辨率还差点意思，其实已经很高了，但还是无法满足近距离苛刻的人眼。
+
+* * *
+
+## 指南
+
+主要阻碍是Meta不在中国大陆提供服务。下面给出我的解决方案。
+
+### 1.激活
+
+主要思路就是让Quest 2能够科学上网，连接能刷机的路由器是最简单直接的。
+
+或者开启电脑/手机网关模式，连接WIFI时设置代理即可。
+
+还有一种第三方软件支持激活：[https://ochelper.xlemon.cn/home.html](https://ochelper.xlemon.cn/home.html)
+
+### 2.安装应用
+
+这里指的是安装第三方内置应用（有能力还是要去商店支持正版）。
+
+思路：申请开发者权限[https://www.yuque.com/oculus-helper/start/developer](https://www.yuque.com/oculus-helper/start/developer)\->
+打开开发者模式->连接电脑->ADB Connect 或者使用 SideQuest安装
+
+![](https://blog-cdn.vuiki.com/2024/01/4881dbced3c215d333b56ad230744d82.webp)
+
+[https://sidequestvr.com/](https://sidequestvr.com/)
+
+### 3.投屏
+
+安卓电视：推荐CastReceiver [http://www.downcc.com/soft/529102.html](http://www.downcc.com/soft/529102.html)
+
+PC：可以使用Oculus官方的网页投屏 [https://www.oculus.com/casting](https://www.oculus.com/casting) 还有ADB
+scrcpy或者SideQuest均可
+
+![](https://blog-cdn.vuiki.com/2024/01/9215516a4ca2f9e38148f1ff38fbc83f.webp)
+
+Web Cast
+
+手机：使用Oculus应用
+
+### 4.串流
+
+* oculus官方的Airlink，简单直接，无线有线均可。
+* 开源的ALVR：[https://github.com/alvr-org/ALVR](https://github.com/alvr-org/ALVR)，无线。
+* Virtual Desktop：需购买，可无线。
+
+### 5.资源
+
+主要是Oculus商店和Steam VR商店（有能力一定要支持正版）
+
+其他：
+
+* [https://gizvr.cn/resources/?order=rating\_weighted](https://gizvr.cn/resources/?order=rating_weighted) （极客VR论坛
+  Free 资源较全）
+* [https://questbx.com/](https://questbx.com/) （快斯特宝箱 下载安装方便 需要流量费 资源较全 目前好像嗝屁）
+* [http://share.wgzeyu.vip/](http://share.wgzeyu.vip/) （Beat Saber资源大全）
+* [https://www.baozouvr.com/](https://www.baozouvr.com/) （暴走VR Free 百度网盘）
+
+另外一些付费资源网需自辨。
+
+### 6.民间文档
+
+* [https://www.yuque.com/oculus-helper/start/app](https://www.yuque.com/oculus-helper/start/app)
+* [https://ocguide.eyw015.com/](https://ocguide.eyw015.com/)
+* [https://bs.wgzeyu.com/](https://bs.wgzeyu.com/) （Beat Saber）
+* [https://vrar123.com/](https://vrar123.com/) （导航类）
+
+### 7.其他
+
+把人录进去可以使用[https://www.liv.tv/](https://www.liv.tv/) ，摄像头＋绿幕
+
+可以安装Clash更新系统，部分流量不能代理。
+
+![](https://blog-cdn.vuiki.com/2024/01/4259beec6a1041a8ebaa200a6e77fe3f.webp)
+
+## 总结
+
+作为入门级别VR设备来说确实很值得购买，它支持有线/无线串流Steam VR，或是在其内部空间直接安装游戏。可能小小的阻碍就是科学上网了吧。
+
+![](https://blog-cdn.vuiki.com/2024/01/87c6fae4b4b0f07ce32a1a967f21134f.webp)
+
+美亚128
+
+![](https://blog-cdn.vuiki.com/2024/01/02370a99bcfac6f95ce84c89d6bb4b54.webp)
+
+日亚128
+
+## 后记
+
+![](https://blog-cdn.vuiki.com/2024/01/24f922310fa9d5f71116320da09be84b.webp)
+
+离Meta还有多远？
+
+---
+
+# 腕上饭卡—手表模拟全加密卡
+
+> 适用于能开通空白门卡的，带NFC功能的手表/手环模拟门卡/饭卡
+
+- **URL**: https://vuiki.com/posts/wear-card/
+- **Author**: Jazee
+- **Published**: 2021-02-12
+- **Updated**: 2026-11-24
+- **Tags**: NFC, Smart Card, Hardware
+- **Language**: zh-CN
+
+---
+
+适用于能开通**空白门卡**的，带**NFC**功能的手表/手环模拟门卡/饭卡
+
+本教程适用于能开通**空白门卡**的，带**NFC**功能的手表/手环模拟门卡/饭卡
+
+先上成品图（以**小米手表**为例）
+
+![](https://blog-cdn.vuiki.com/2023/11/4e6e2d22b8dc64ad333724ae7c413c7f.webp)
+
+在开始模拟**饭卡**前，请确认以下几点，否则可能会导致模拟/刷卡失败
+
+* 确保为**联网**卡，即卡中的金额等数据储存在云端，使用手表刷卡时，实体卡中的金额也会**同步**变化。（被请喝茶了**概不负责
+  ** :) ）
+* 确保读卡器不会读取卡片的**0扇区**（含厂商信息），因为大部分卡片模拟无法写入
+* 可以先用**Mifare**读取下卡片的标签信息，如果是SAK08基本可以模拟（国产半加密卡几乎无解，详见下方**补充**）
+
+## 准备
+
+1.**PN532**套件，淘宝价格30元左右，需要USB转TTL，记得让卖家**焊接**好
+
+![](https://blog-cdn.vuiki.com/2023/11/05a4ce64ed6c26bfd188633c913ec4bc.webp)
+
+2.Windows平台电脑（此处仅提供windows平台套件）
+
+3.全功能NFC手机一台（以**小米8**为例），安装好[Mifare Classic Tool](https://www.icaria.de/mct/releases/)（建议最新版本）
+
+4.驱动程序 下载地址：[https://jmzzz.lanzout.com/iiQ7Alkh6ba](https://jmzzz.lanzout.com/iiQ7Alkh6ba) （2022/01/24更新）
+
+5.操作程序 下载地址：[https://jmzzz.lanzout.com/iLYV6lkxi9g](https://jmzzz.lanzout.com/iLYV6lkxi9g)（2022/01/24更新）
+
+## 开始破解
+
+1.安装好驱动后，将PN532模块连接到PC，打开**设备管理器**，记录下**端口**
+
+![](https://blog-cdn.vuiki.com/2023/11/989c94594a793c1fda19b1a7ffd18700.webp)
+
+2.用**记事本**打开532破解全加密\\破解\\libnfc.conf，修改成对应的**端口**
+
+![](https://blog-cdn.vuiki.com/2023/11/96c7eb8fa6bbdd88bc94a5a1eb98e60d.webp)
+
+3.将饭卡放置在PN532模块上，打开破解内的.exe程序，点击**全加密卡破解密钥**，直到连续出现**3次**及以上的密钥（Key
+A）并复制下来，并关闭CMD窗口
+
+![](https://blog-cdn.vuiki.com/2023/11/a07ca19d6995f456320c575587d2f9a1.webp)
+
+![](https://blog-cdn.vuiki.com/2023/11/b165ba29b3cbfd5b1e63a3b978023d36.webp)
+
+4.将Key A使用已知密钥读取，跑Key B（大概几分钟就能搞定）
+
+![](https://blog-cdn.vuiki.com/2023/11/d459c6deb59aef32e1d58ea69e332167.webp)
+
+成功之后会在该目录下生成**key.dump**
+
+![](https://blog-cdn.vuiki.com/2023/11/adee036bcff76041d7729487e41a054e.webp)
+
+## 提取密钥
+
+手表无法直接模拟全加密的饭卡，因此还需要提取饭卡的密钥
+
+1.打开532破解全加密\\数据\\Dump2Text.exe，将刚刚得到的key.dump转换为.txt文本
+
+![](https://blog-cdn.vuiki.com/2023/11/0863d5238bfb0a2b0f844cc8f638ebf3.webp)
+
+2.打开key.dump.txt，将里面的16组密钥复制出来到另一个新建的.txt文档（全为F的可以省略）
+
+![](https://blog-cdn.vuiki.com/2023/11/c0640564ea47db6ac2ed06fd01beb7f0.webp)
+
+## 模拟饭卡
+
+1.手机上打开打开NFC功能，打开[Mifare Classic Tool](https://www.icaria.de/mct/releases/)
+，选择编辑/新建密钥文件→新建文件→将密钥写入→保存（如果不能一次性写入的话，可以一行一行写入）
+
+![](https://blog-cdn.vuiki.com/2023/11/ff1b6a78e818a49aa3e867d99c614289.webp)
+
+全部写入之后保存
+
+2.选择读标签→将你刚刚的密钥勾上→将饭卡放在手机NFC的读取区域→开始映射及读取标签
+
+![](https://blog-cdn.vuiki.com/2023/11/c342fe60d035bd17c682875d4c4df4e5.webp)
+
+3.将读取出来的数据保存（所有扇区都能读取出来才算成功哦）
+
+![](https://blog-cdn.vuiki.com/2023/11/d85bcdd3372406f05e06accb22551810.webp)
+
+4.打开**小米穿戴**→我的→卡包→添加新门卡→空白门卡
+
+![](https://blog-cdn.vuiki.com/2023/11/b3ae09e12cfe2761867a9ba61e345432.webp)
+
+5.回到Mifare，选择写标签→选择转储→选所有扇区→选刚刚你保存的转储文件→将手表放在手机NFC读取区域→写入
+
+![](https://blog-cdn.vuiki.com/2023/11/f26054a0df6965e512ae111b966691bc.webp)
+
+![](https://blog-cdn.vuiki.com/2023/11/7c5d37aec03a0d17dcd173f7168c7670.webp)
+
+## 完成
+
+接下来你就能拿着你的手环/手表去食堂/商店刷卡了ヾ(•ω•\`)o
+
+亲测在食堂/商店/热水处可以使用息屏支付，且不会被查水表，充值时可以使用网上充值和原饭卡现金充值
+
+## 排障
+
+如果遇到该驱动问题，可以右键-属性-驱动程序-更新驱动程序-浏览我的电脑以查找驱动程序-从列表中获取-选2008年的安装即可
+
+![](https://blog-cdn.vuiki.com/2023/11/da2c4eaa77abf35152b3f16e2758c5d3.webp)
+
+![](https://blog-cdn.vuiki.com/2023/11/831060f3503afd7b2375c8cfe97300de.webp)
+
+## 补充（21.10.2）
+
+关于**国产半加密卡**，因为没有漏洞，用pn532的话只能暴力解卡，费时费力，只能碰碰运气
+
+![](https://blog-cdn.vuiki.com/2023/11/bcd588562353adaabc7bba59378e11e1.webp)
+
+使用默认密钥读取结果
+
+![](https://blog-cdn.vuiki.com/2023/11/c3413886b68bc7472195d0d44ae8b0e6.webp)
+
+全加密破解时卡住
+
+## 结尾
+
+部分内容参考自酷安@赵s哥等人的动态，感谢
+
+驱动及操作程序来自网络，仅供交流学习使用
+
+本教程还有存在有不完善的地方，欢迎在评论区补充
