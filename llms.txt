@@ -19,7 +19,6 @@
 
 ## Posts
 
-- [Hugging Face 发布 Diffusers.js，扩散模型终于跑进浏览器本地 GPU](https://vuiki.com/posts/diffusers-js/) ([Markdown](https://vuiki.com/posts/diffusers-js.md)): 拆解 Hugging Face Diffusers.js 的 257 个 WebGPU 定制算子与零格式转换架构，梳理首批 8 个图像、视频、音乐模型的体积、M4 Max 基准前提与商用许可边界。 (2026-12-17 [Diffusers.js, WebGPU, Hugging Face, 前端 AI, 扩散模型])
 - [Cloudflare AI Web 6.0 新功能导览](https://vuiki.com/posts/cloudflare-ai-web-v6/) ([Markdown](https://vuiki.com/posts/cloudflare-ai-web-v6.md)): Cloudflare AI Web 6.0 正式发布，全面介绍统一会话内生图与参考图复用、AI Gateway 零密钥与 Personal Provider、文档网页与 AI Search 知识库、6 标签设置中心与独立用量账本、PWA 离线可用及 5.x 升级指南。 (2026-11-25 [Cloudflare, Cloudflare AI Web, AI Gateway, PWA, Release])
 - [每个聊天都是独立服务器，怎么在 Cloudflare 免费方案上搓一个类 Telegram 聊天应用](https://vuiki.com/posts/building-chat-room-is-own-server/) ([Markdown](https://vuiki.com/posts/building-chat-room-is-own-server.md)): 拆解 Web Chat 如何在 Cloudflare Workers 免费额度里跑通私聊、群聊、音视频通话和端到端加密私密聊天，以及每天十万行写入上限如何倒逼出整套架构。 (2026-10-13 [Cloudflare, Durable Objects, WebSocket, WebRTC, Local-first])
 - [零服务器费用跑一套 OAuth 2.1 认证中心，Easy Auth 在 Cloudflare Workers 和 D1 上的踩坑实录](https://vuiki.com/posts/easy-auth/) ([Markdown](https://vuiki.com/posts/easy-auth.md)): 花两个月把完整的 OAuth 2.1 与 OIDC 身份提供方搬上 Cloudflare Workers、D1 和 TanStack Start，拆解显式账号绑定、双层会话缓存、Passkey 域名锁死以及异步发信踩过的坑。 (2026-09-06 [Cloudflare, OAuth, Better Auth, TanStack, Security])
